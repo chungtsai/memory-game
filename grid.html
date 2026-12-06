@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>九宮格位置複製｜記憶力小遊戲</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="./">← 首頁</a>
+    <h1>🟥 九宮格位置複製</h1>
+    <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
+  </header>
+  <main>
+    <div class="tabs">
+      <button class="chip" data-tab="levels">🏁 闖關</button>
+      <button class="chip" data-tab="free">🎲 自由練習</button>
+      <a class="chip" href="rank.html#grid" style="text-decoration:none">🏆 排行榜</a>
+    </div>
+
+    <section class="panel" id="levelsPanel">
+      <div class="levels" id="levels"></div>
+      <p class="hint" style="text-align:left">每關 3 題，全對一題得一顆星，至少一顆星即過關。排行榜依答對積木數、再依作答時間排名。</p>
+    </section>
+
+    <section class="panel" id="freePanel" hidden>
+      <div class="row">
+        <span class="label">積木數量</span>
+        <button class="chip" data-group="blocks" data-value="2">2 顆</button>
+        <button class="chip" data-group="blocks" data-value="3">3 顆</button>
+        <button class="chip" data-group="blocks" data-value="4">4 顆</button>
+        <button class="chip" data-group="blocks" data-value="5">5 顆</button>
+        <button class="chip" data-group="blocks" data-value="6">6 顆</button>
+      </div>
+      <div class="row">
+        <span class="label">記憶時間</span>
+        <button class="chip" data-group="seconds" data-value="5">5 秒</button>
+        <button class="chip" data-group="seconds" data-value="10">10 秒</button>
+        <button class="chip" data-group="seconds" data-value="15">15 秒</button>
+      </div>
+      <div class="row">
+        <span class="label">格子</span>
+        <button class="chip" data-group="size" data-value="3">3×3 九宮格</button>
+        <button class="chip" data-group="size" data-value="4">4×4 進階</button>
+      </div>
+    </section>
+
+    <div class="status" id="status"></div>
+    <div class="countdown" id="countdown"></div>
+    <div class="message" id="message" style="text-align:center"></div>
+
+    <div class="grids">
+      <div class="grid-wrap">
+        <h3>題目</h3>
+        <div class="grid" id="target"></div>
+      </div>
+      <div class="grid-wrap">
+        <h3>你的答案</h3>
+        <div class="grid" id="answer"></div>
+      </div>
+    </div>
+
+    <div class="palette" id="palette"></div>
+    <p class="hint" id="hint"></p>
+    <div class="actions" id="actions"></div>
+  </main>
+
+  <div class="overlay" id="result">
+    <div class="box">
+      <h2 id="resultTitle"></h2>
+      <div class="big-stars" id="resultStars"></div>
+      <p id="resultText"></p>
+      <div id="resultBoard"></div>
+      <div class="actions" id="resultActions"></div>
+    </div>
+  </div>
+
+<script src="storage.js"></script>
+<script>
+const COLORS = [
+  { name: '紅', hex: '#e5484d' },
+  { name: '藍', hex: '#2f6fe0' },
+  { name: '黃', hex: '#f5c400' },
+  { name: '綠', hex: '#2fae66' },
+  { name: '紫', hex: '#8e4ec6' },
+  { name: '橘', hex: '#f07a1a' },
+];
+const LEVELS = [
+  { blocks: 2, size: 3, seconds: 10 },
+  { blocks: 3, size: 3, seconds: 10 },
+  { blocks: 3, size: 3, seconds: 5 },
+  { blocks: 4, size: 3, seconds: 10 },
+  { blocks: 4, size: 3, seconds: 5 },
+  { blocks: 5, size: 3, seconds: 10 },
+  { blocks: 4, size: 4, seconds: 10 },
+  { blocks: 5, size: 4, seconds: 10 },
+  { blocks: 6, size: 4, seconds: 10 },
+  { blocks: 6, size: 4, seconds: 5 },
+];
+const ROUNDS_PER_LEVEL = 3;
+const GAME = 'grid';
+const rankCompare = (a, b) => b.score - a.score || a.time - b.time;
+const levelDesc = L => `${L.blocks} 顆・${L.size}×${L.size}・${L.seconds} 秒`;
+
+const settings = { blocks: '3', seconds: '10', size: '3' };
+let tab = 'levels';
+let currentLevel = 1;
+// run：目前這一局（闖關 = 3 題；自由練習 = 無限題）
+let run;
+let state = { phase: 'idle' };
+let tick;
+
+const $ = s => document.querySelector(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const busy = () => state.phase === 'show' || state.phase === 'answer';
+
+document.querySelectorAll('[data-group]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    if (busy()) return;
+    settings[chip.dataset.group] = chip.dataset.value;
+    syncChips();
+    startRun(0);
+  });
+});
+document.querySelectorAll('[data-tab]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    if (busy()) return;
+    tab = chip.dataset.tab;
+    syncChips();
+    startRun(tab === 'levels' ? currentLevel : 0);
+  });
+});
+function syncChips() {
+  document.querySelectorAll('[data-group]').forEach(c => {
+    c.setAttribute('aria-pressed', settings[c.dataset.group] === c.dataset.value);
+    c.disabled = busy();
+  });
+  document.querySelectorAll('[data-tab]').forEach(c => {
+    c.setAttribute('aria-pressed', tab === c.dataset.tab);
+    c.disabled = busy();
+  });
+  $('#levelsPanel').hidden = tab !== 'levels';
+  $('#freePanel').hidden = tab !== 'free';
+  renderLevels();
+}
+
+function renderLevels() {
+  const wrap = $('#levels');
+  wrap.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const n = i + 1;
+    const b = document.createElement('button');
+    b.className = 'level';
+    const open = Store.unlocked(GAME, n);
+    b.disabled = !open || busy();
+    b.setAttribute('aria-pressed', n === currentLevel);
+    b.innerHTML = `<b>${open ? '' : '🔒 '}第 ${n} 關</b><small>${levelDesc(L)}</small><span class="stars">${starText(Store.stars(GAME, n))}</span>`;
+    b.addEventListener('click', () => { currentLevel = n; startRun(n); });
+    wrap.appendChild(b);
+  });
+}
+
+function configNow() {
+  if (run.level) return LEVELS[run.level - 1];
+  return { blocks: Number(settings.blocks), size: Number(settings.size), seconds: Number(settings.seconds) };
+}
+
+function setMessage(text, kind = '') {
+  const m = $('#message');
+  m.textContent = text;
+  m.className = 'message ' + kind;
+}
+
+function renderStatus() {
+  let html = '';
+  if (run.level) {
+    html += `<div class="stat active">第 <b>${run.level}</b> 關</div>`;
+    html += `<div class="stat">題目：<b>${Math.min(run.round, ROUNDS_PER_LEVEL)}</b> / ${ROUNDS_PER_LEVEL}</div>`;
+    html += `<div class="stat">答對積木：<b>${run.score}</b></div>`;
+    html += `<div class="stat">全對：<b>${run.perfect}</b> 題</div>`;
+  } else {
+    html += `<div class="stat">第 <b>${run.round}</b> 題</div>`;
+    html += `<div class="stat">全對：<b>${run.perfect}</b> 題</div>`;
+    html += `<div class="stat">連續全對：<b>${run.streak}</b></div>`;
+  }
+  $('#status').innerHTML = html;
+}
+
+function blockEl(color) {
+  const d = document.createElement('div');
+  d.className = 'block';
+  d.style.background = color.hex;
+  return d;
+}
+
+// cells：長度 n*n 的陣列，值為顏色索引或 null
+function drawGrid(el, cells, opts = {}) {
+  const n = Math.round(Math.sqrt(cells.length));
+  el.style.setProperty('--n', n);
+  el.innerHTML = '';
+  cells.forEach((c, i) => {
+    const cell = document.createElement('button');
+    cell.className = 'cell' + (c !== null ? ' filled' : '');
+    cell.setAttribute('aria-label', `第 ${Math.floor(i / n) + 1} 列第 ${i % n + 1} 格` + (c !== null ? `：${COLORS[c].name}色` : '：空'));
+    if (c !== null) cell.appendChild(blockEl(COLORS[c]));
+    if (opts.marks && opts.marks[i]) cell.classList.add(opts.marks[i]);
+    if (opts.onClick) cell.addEventListener('click', () => opts.onClick(i));
+    else cell.tabIndex = -1;
+    el.appendChild(cell);
+  });
+  if (opts.cover) {
+    const cover = document.createElement('div');
+    cover.className = 'cover';
+    cover.textContent = '🙈';
+    el.appendChild(cover);
+  }
+}
+
+function setActions(buttons) {
+  const a = $('#actions');
+  a.innerHTML = '';
+  buttons.forEach(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.className = 'btn ' + (cls || '');
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    a.appendChild(b);
+  });
+}
+
+// level = 0 表示自由練習
+function startRun(level) {
+  clearInterval(tick);
+  run = { level, round: 0, score: 0, perfect: 0, streak: 0, time: 0 };
+  state = { phase: 'idle' };
+  const cfg = configNow();
+  const empty = Array(cfg.size * cfg.size).fill(null);
+  drawGrid($('#target'), empty, { cover: true });
+  drawGrid($('#answer'), empty);
+  $('#palette').innerHTML = '';
+  $('#countdown').textContent = '';
+  $('#hint').textContent = '';
+  setMessage((level ? `第 ${level} 關（${levelDesc(cfg)}）` : '') + `準備好就按「開始」，題目會出現 ${cfg.seconds} 秒`);
+  setActions([['開始', startRound]]);
+  syncChips();
+  renderStatus();
+}
+
+function startRound() {
+  const cfg = configNow();
+  const n = cfg.size;
+  const count = Math.min(cfg.blocks, COLORS.length, n * n);
+  const positions = shuffle([...Array(n * n).keys()]).slice(0, count);
+  const colors = shuffle([...COLORS.keys()]).slice(0, count);
+  const target = Array(n * n).fill(null);
+  positions.forEach((p, i) => { target[p] = colors[i]; });
+
+  run.round++;
+  state = {
+    phase: 'show', target,
+    answer: Array(n * n).fill(null),
+    pieces: shuffle([...colors]),   // 孩子手上有的積木
+    selected: null,
+  };
+  syncChips();
+  renderStatus();
+  drawGrid($('#target'), target);
+  drawGrid($('#answer'), state.answer);
+  $('#palette').innerHTML = '';
+  $('#hint').textContent = '';
+  setMessage('仔細看！記住每個顏色的位置');
+  setActions([['我記好了', startAnswer, 'secondary']]);
+
+  let left = cfg.seconds;
+  $('#countdown').textContent = left;
+  tick = setInterval(() => {
+    left--;
+    $('#countdown').textContent = left > 0 ? left : '';
+    if (left <= 0) startAnswer();
+  }, 1000);
+}
+
+function startAnswer() {
+  clearInterval(tick);
+  $('#countdown').textContent = '';
+  state.phase = 'answer';
+  state.answerStart = Date.now();
+  syncChips();
+  drawGrid($('#target'), state.target.map(() => null), { cover: true });
+  setMessage('換你擺擺看！');
+  $('#hint').textContent = '先點下面的積木，再點格子放上去；點已放好的積木可以拿回來。';
+  renderAnswer();
+}
+
+function renderAnswer() {
+  drawGrid($('#answer'), state.answer, { onClick: onCellClick });
+  const used = new Set(state.answer.filter(c => c !== null));
+  if (state.selected !== null && used.has(state.selected)) state.selected = null;
+  const remain = state.pieces.filter(ci => !used.has(ci));
+  if (state.selected === null && remain.length === 1) state.selected = remain[0]; // 只剩一顆自動選取
+
+  const pal = $('#palette');
+  pal.innerHTML = '';
+  remain.forEach(ci => {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.style.background = COLORS[ci].hex;
+    b.setAttribute('aria-label', COLORS[ci].name + '色積木');
+    b.setAttribute('aria-pressed', state.selected === ci);
+    b.addEventListener('click', () => { state.selected = ci; renderAnswer(); });
+    pal.appendChild(b);
+  });
+  setActions([
+    ['檢查答案', check],
+    ['全部清除', () => { state.answer.fill(null); state.selected = null; renderAnswer(); }, 'secondary'],
+  ]);
+  $('#actions').firstChild.disabled = remain.length > 0;
+}
+
+function onCellClick(i) {
+  if (state.phase !== 'answer') return;
+  if (state.answer[i] !== null) {
+    state.selected = state.answer[i];
+    state.answer[i] = null;
+  } else if (state.selected !== null) {
+    state.answer[i] = state.selected;
+    state.selected = null;
+  }
+  renderAnswer();
+}
+
+function check() {
+  state.phase = 'result';
+  run.time += (Date.now() - state.answerStart) / 1000;
+  syncChips();
+  const { target, answer } = state;
+  const marks = answer.map((c, i) => {
+    if (c === null) return target[i] !== null ? 'missed' : null;
+    return c === target[i] ? 'right' : 'wrong';
+  });
+  const total = target.filter(c => c !== null).length;
+  const right = marks.filter(m => m === 'right').length;
+  const posRight = answer.filter((c, i) => c !== null && target[i] !== null).length;
+
+  drawGrid($('#target'), target);
+  drawGrid($('#answer'), answer, { marks });
+  $('#palette').innerHTML = '';
+  $('#hint').textContent = '綠框 = 位置和顏色都對；紅框 = 不對；紅色虛線 = 這格原本有積木';
+
+  run.score += right;
+  if (right === total) {
+    run.perfect++; run.streak++;
+    setMessage(`🎉 全部正確！${total} 顆都對了`, 'good');
+  } else {
+    run.streak = 0;
+    setMessage(`對了 ${right} / ${total} 顆（位置對 ${posRight} 顆）`, right >= total / 2 ? 'good' : 'bad');
+  }
+  renderStatus();
+
+  if (run.level) {
+    if (run.round >= ROUNDS_PER_LEVEL) setActions([['看結果', finishLevel]]);
+    else setActions([[`下一題（${run.round + 1}/${ROUNDS_PER_LEVEL}）`, startRound]]);
+    return;
+  }
+  const btns = [['再來一題', startRound]];
+  const n = Number(settings.blocks);
+  if (right === total && run.streak >= 2 && n < 6) {
+    btns.push([`挑戰 ${n + 1} 顆`, () => { settings.blocks = String(n + 1); run.streak = 0; syncChips(); startRound(); }, 'secondary']);
+    setMessage(`🎉 連續 ${run.streak} 回全對！要不要多加一顆？`, 'good');
+  }
+  setActions(btns);
+}
+
+function finishLevel() {
+  const lv = run.level;
+  const max = LEVELS[lv - 1].blocks * ROUNDS_PER_LEVEL;
+  const stars = run.perfect;
+  Store.setStars(GAME, lv, stars);
+  const res = Store.addScore(GAME, lv, { name: playerName(), score: run.score, time: run.time }, rankCompare);
+
+  $('#resultTitle').textContent = stars ? `🎉 第 ${lv} 關過關！` : `💪 第 ${lv} 關再試一次`;
+  $('#resultStars').textContent = starText(stars);
+  $('#resultText').textContent =
+    `${playerName()} 答對 ${run.score} / ${max} 顆積木，全對 ${run.perfect} 題，作答 ${fmtTime(run.time)}。` +
+    (stars ? '' : '至少要有一題全對才能過關喔！') +
+    (res.rank ? ` 排行榜第 ${res.rank} 名！` : '');
+  $('#resultBoard').innerHTML = `<h3>第 ${lv} 關排行榜</h3>` + boardTable(Store.board(GAME, lv), res.date, [
+    { label: '答對', get: e => `${e.score} / ${max}` },
+    { label: '作答時間', get: e => fmtTime(e.time) },
+  ]);
+
+  const actions = [];
+  if (stars && lv < LEVELS.length) actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); }]);
+  actions.push(['再玩一次', () => startRun(lv), stars ? 'secondary' : '']);
+  actions.push(['關閉', () => startRun(lv), 'secondary']);
+  const box = $('#resultActions');
+  box.innerHTML = '';
+  actions.forEach(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.className = 'btn ' + (cls || '');
+    b.textContent = label;
+    b.addEventListener('click', () => { $('#result').classList.remove('show'); fn(); });
+    box.appendChild(b);
+  });
+  $('#result').classList.add('show');
+  renderLevels();
+}
+
+bindPlayerInput();
+currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.stars(GAME, i + 1)) + 1 || LEVELS.length);
+startRun(currentLevel);
+</script>
+</body>
+</html>

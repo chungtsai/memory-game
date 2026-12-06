@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>排行榜｜記憶力小遊戲</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="./">← 首頁</a>
+    <h1>🏆 排行榜</h1>
+    <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
+  </header>
+  <main>
+    <div class="tabs">
+      <button class="chip" data-game="match">🃏 記憶翻牌</button>
+      <button class="chip" data-game="grid">🟥 九宮格位置複製</button>
+    </div>
+    <section class="panel">
+      <div class="row" id="keys"></div>
+      <div id="board" style="margin-top:12px"></div>
+    </section>
+    <p class="hint">紀錄保存在這台裝置的瀏覽器中（同一台電腦／平板上的家人共用同一份排行榜）。</p>
+    <div class="actions"><button class="btn secondary" id="clear">清除這個遊戲的紀錄</button></div>
+  </main>
+
+<script src="storage.js"></script>
+<script>
+const GAMES = {
+  match: {
+    cols: [{ label: '翻牌', get: e => e.score }, { label: '時間', get: e => fmtTime(e.time) }],
+    label: k => /^\d+$/.test(k) ? `第 ${k} 關`
+      : k.replace(/^free-(pic|seq)-(\d+)$/, (_, m, n) => `自由玩・${m === 'seq' ? '依序' : '圖案'} ${n} 對`),
+  },
+  grid: {
+    cols: [{ label: '答對積木', get: e => e.score }, { label: '作答時間', get: e => fmtTime(e.time) }],
+    label: k => `第 ${k} 關`,
+  },
+};
+let game = location.hash === '#grid' ? 'grid' : 'match';
+let key = null;
+
+const $ = s => document.querySelector(s);
+const sortKeys = ks => ks.sort((a, b) => (/^\d+$/.test(a) ? Number(a) : 1e3) - (/^\d+$/.test(b) ? Number(b) : 1e3) || a.localeCompare(b));
+
+function render() {
+  document.querySelectorAll('[data-game]').forEach(c => c.setAttribute('aria-pressed', c.dataset.game === game));
+  const keys = sortKeys(Store.boardKeys(game));
+  if (!keys.includes(key)) key = keys[0] || null;
+  $('#keys').innerHTML = '';
+  keys.forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = GAMES[game].label(k);
+    b.setAttribute('aria-pressed', k === key);
+    b.addEventListener('click', () => { key = k; render(); });
+    $('#keys').appendChild(b);
+  });
+  const list = key ? Store.board(game, key) : [];
+  const stars = key && /^\d+$/.test(key) ? `<p>你在這關的最佳星數：<span style="color:#f5a400">${starText(Store.stars(game, key))}</span></p>` : '';
+  $('#board').innerHTML = stars + boardTable(list, null, GAMES[game].cols);
+}
+
+document.querySelectorAll('[data-game]').forEach(c => c.addEventListener('click', () => {
+  game = c.dataset.game; key = null; history.replaceState(null, '', '#' + game); render();
+}));
+$('#clear').addEventListener('click', () => {
+  if (confirm('確定要清除這個遊戲的排行榜與闖關進度嗎？')) { Store.clearBoard(game); key = null; render(); }
+});
+bindPlayerInput();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>記憶翻牌｜記憶力小遊戲</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="./">← 首頁</a>
+    <h1>🃏 記憶翻牌</h1>
+    <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
+  </header>
+  <main>
+    <div class="tabs">
+      <button class="chip" data-tab="levels">🏁 闖關</button>
+      <button class="chip" data-tab="free">🎲 自由玩</button>
+      <a class="chip" href="rank.html#match" style="text-decoration:none">🏆 排行榜</a>
+    </div>
+
+    <section class="panel" id="levelsPanel">
+      <div class="levels" id="levels"></div>
+      <p class="hint" style="text-align:left">過關即解鎖下一關；翻牌次數越少，星星越多，排行榜依翻牌次數、再依時間排名。</p>
+    </section>
+
+    <section class="panel" id="freePanel" hidden>
+      <div class="row">
+        <span class="label">難度</span>
+        <button class="chip" data-group="pairs" data-value="3">幼齡 3 對</button>
+        <button class="chip" data-group="pairs" data-value="4">幼齡 4 對</button>
+        <button class="chip" data-group="pairs" data-value="6">一般 6 對</button>
+        <button class="chip" data-group="pairs" data-value="8">一般 8 對</button>
+        <button class="chip" data-group="pairs" data-value="10">進階 10 對</button>
+        <button class="chip" data-group="pairs" data-value="12">進階 12 對</button>
+      </div>
+      <div class="row">
+        <span class="label">玩法</span>
+        <button class="chip" data-group="mode" data-value="pic">圖案配對</button>
+        <button class="chip" data-group="mode" data-value="seq">依序翻出 1、2、3…</button>
+      </div>
+      <div class="row">
+        <span class="label">玩家</span>
+        <button class="chip" data-group="players" data-value="1">1 人</button>
+        <button class="chip" data-group="players" data-value="2">2 人輪流</button>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="start">開始新局</button>
+      </div>
+    </section>
+
+    <div class="status" id="status"></div>
+    <div class="message" id="message"></div>
+    <div class="board" id="board"></div>
+  </main>
+
+  <div class="overlay" id="result">
+    <div class="box">
+      <h2 id="resultTitle">🎉 完成！</h2>
+      <div class="big-stars" id="resultStars"></div>
+      <p id="resultText"></p>
+      <div id="resultBoard"></div>
+      <div class="actions" id="resultActions"></div>
+    </div>
+  </div>
+
+<script src="storage.js"></script>
+<script>
+const PICS = ['🍎','🐶','🚗','⭐','🐟','🌈','🍌','🐸','🎈','🦁','🌻','🚀','🐧','🍉','🦋','🎂'];
+const BRIGHT = ['#ffd6d6','#d6e8ff','#fff1b3','#d4f5d4','#ead6ff','#ffe0c2','#c9f2f0','#ffd1ec',
+                '#e3f0c2','#ffe6b3','#d9dcff','#f7d4c4'];
+const NUM_COLORS = ['#e5484d','#2f6fe0','#2fae66','#c27b00','#8e4ec6','#d6409f','#0e8f8a','#e86a1f',
+                    '#5b6ad0','#7a5c2e','#b8336a','#3d7a3d'];
+
+// 闖關關卡：pairs 對數、mode 玩法
+const LEVELS = [
+  { pairs: 3,  mode: 'pic' },
+  { pairs: 4,  mode: 'pic' },
+  { pairs: 6,  mode: 'pic' },
+  { pairs: 4,  mode: 'seq' },
+  { pairs: 8,  mode: 'pic' },
+  { pairs: 6,  mode: 'seq' },
+  { pairs: 10, mode: 'pic' },
+  { pairs: 8,  mode: 'seq' },
+  { pairs: 12, mode: 'pic' },
+  { pairs: 10, mode: 'seq' },
+];
+const GAME = 'match';
+const levelDesc = L => `${L.pairs} 對・${L.mode === 'seq' ? '依序' : '圖案'}`;
+// 依翻牌次數給星：理想是 pairs 次
+function starsFor(L, moves) {
+  const r = moves / L.pairs, k = L.mode === 'seq' ? 1.25 : 1;
+  return r <= 1.6 * k ? 3 : r <= 2.4 * k ? 2 : 1;
+}
+const rankCompare = (a, b) => a.score - b.score || a.time - b.time;
+
+const settings = { pairs: '4', mode: 'pic', players: '1' };
+let tab = 'levels';
+let currentLevel = 1;
+let state;
+
+const $ = s => document.querySelector(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+document.querySelectorAll('[data-group]').forEach(chip => {
+  chip.addEventListener('click', () => { settings[chip.dataset.group] = chip.dataset.value; syncChips(); });
+});
+document.querySelectorAll('[data-tab]').forEach(chip => {
+  chip.addEventListener('click', () => { tab = chip.dataset.tab; syncChips(); tab === 'levels' ? playLevel(currentLevel) : newGame(); });
+});
+function syncChips() {
+  document.querySelectorAll('[data-group]').forEach(c =>
+    c.setAttribute('aria-pressed', settings[c.dataset.group] === c.dataset.value));
+  document.querySelectorAll('[data-tab]').forEach(c => c.setAttribute('aria-pressed', tab === c.dataset.tab));
+  $('#levelsPanel').hidden = tab !== 'levels';
+  $('#freePanel').hidden = tab !== 'free';
+}
+
+function renderLevels() {
+  const wrap = $('#levels');
+  wrap.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const n = i + 1;
+    const b = document.createElement('button');
+    b.className = 'level';
+    const open = Store.unlocked(GAME, n);
+    b.disabled = !open;
+    b.setAttribute('aria-pressed', n === currentLevel && tab === 'levels');
+    b.innerHTML = `<b>${open ? '' : '🔒 '}第 ${n} 關</b><small>${levelDesc(L)}</small><span class="stars">${starText(Store.stars(GAME, n))}</span>`;
+    b.addEventListener('click', () => playLevel(n));
+    wrap.appendChild(b);
+  });
+}
+
+function playLevel(n) {
+  currentLevel = n;
+  const L = LEVELS[n - 1];
+  startGame({ pairs: L.pairs, mode: L.mode, players: 1, level: n });
+  renderLevels();
+}
+
+function newGame() {
+  startGame({ pairs: Number(settings.pairs), mode: settings.mode, players: Number(settings.players), level: 0 });
+}
+
+function columnsFor(total) {
+  if (total <= 6) return 3;
+  if (total <= 16) return 4;
+  if (total <= 20) return 5;
+  return 6;
+}
+
+function startGame({ pairs, mode, players, level }) {
+  const picks = shuffle([...PICS]).slice(0, pairs);
+  const cards = [];
+  for (let i = 0; i < pairs; i++) {
+    const value = mode === 'seq' ? i + 1 : picks[i];
+    cards.push({ value, pair: i }, { value, pair: i });
+  }
+  shuffle(cards);
+  clearInterval(state && state.timer);
+  state = {
+    cards, pairs, players, mode, level,
+    young: pairs <= 4,
+    open: [], lock: false,
+    matched: 0, moves: 0, need: 1,
+    turn: 0, scores: Array(players).fill(0),
+    start: null, timer: null, elapsed: 0,
+  };
+  renderBoard();
+  renderStatus();
+  const head = level ? `第 ${level} 關：` : '';
+  setMessage(head + (mode === 'seq' ? '請依序找出 1 的那一對！' : (players === 2 ? '玩家 1 先開始' : '翻開兩張一樣的牌吧！')));
+}
+
+function renderBoard() {
+  const board = $('#board');
+  board.style.setProperty('--cols', columnsFor(state.cards.length));
+  board.innerHTML = '';
+  state.cards.forEach((card, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'mcard';
+    btn.setAttribute('aria-label', '蓋著的牌');
+    const front = document.createElement('div');
+    front.className = 'face front' + (state.mode === 'seq' ? ' num' : '');
+    front.textContent = card.value;
+    if (state.mode === 'seq') front.style.color = NUM_COLORS[card.pair % NUM_COLORS.length];
+    else if (state.young) front.style.background = BRIGHT[card.pair % BRIGHT.length];
+    btn.innerHTML = '<div class="inner"><div class="face back"></div></div>';
+    btn.firstChild.appendChild(front);
+    btn.addEventListener('click', () => flip(idx));
+    card.el = btn;
+    board.appendChild(btn);
+  });
+}
+
+function renderStatus() {
+  const s = state;
+  let html = '';
+  if (s.level) html += `<div class="stat active">第 <b>${s.level}</b> 關</div>`;
+  if (s.players === 2) {
+    for (let p = 0; p < 2; p++) {
+      html += `<div class="stat ${s.turn === p ? 'active' : ''}">玩家 ${p + 1}：<b>${s.scores[p]}</b> 對</div>`;
+    }
+  } else {
+    html += `<div class="stat">翻牌次數：<b>${s.moves}</b></div>`;
+    html += `<div class="stat">時間：<b>${fmtTime(s.elapsed)}</b></div>`;
+  }
+  html += `<div class="stat">已配對：<b>${s.matched}</b> / ${s.pairs}</div>`;
+  if (s.mode === 'seq' && s.matched < s.pairs) html += `<div class="stat active">下一個要找：<b>${s.need}</b></div>`;
+  $('#status').innerHTML = html;
+}
+
+function setMessage(text, kind = '') {
+  const m = $('#message');
+  m.textContent = text;
+  m.className = 'message ' + kind;
+}
+
+function flip(idx) {
+  const s = state;
+  const card = s.cards[idx];
+  if (s.lock || card.matched || s.open.includes(idx)) return;
+  if (!s.start) {
+    s.start = Date.now();
+    s.timer = setInterval(() => { s.elapsed = Math.floor((Date.now() - s.start) / 1000); renderStatus(); }, 1000);
+  }
+  card.el.classList.add('flipped');
+  card.el.setAttribute('aria-label', String(card.value));
+  s.open.push(idx);
+  if (s.open.length < 2) return;
+
+  s.moves++;
+  const [a, b] = s.open.map(i => s.cards[i]);
+  const same = a.pair === b.pair;
+  const inOrder = s.mode !== 'seq' || a.value === s.need;
+
+  if (same && inOrder) {
+    a.matched = b.matched = true;
+    a.el.classList.add('matched'); b.el.classList.add('matched');
+    s.open = [];
+    s.matched++;
+    s.scores[s.turn]++;
+    if (s.mode === 'seq') s.need++;
+    setMessage(s.mode === 'seq' && s.matched < s.pairs ? `答對了！接著找 ${s.need}` : '配對成功！' + (s.players === 2 ? '再翻一次' : ''), 'good');
+    renderStatus();
+    if (s.matched === s.pairs) finish();
+    return;
+  }
+
+  if (same && !inOrder) setMessage(`是一對沒錯，但要先找 ${s.need} 喔！`, 'bad');
+  else setMessage('不一樣，蓋回去～' + (s.players === 2 ? `換玩家 ${(s.turn + 1) % 2 + 1}` : ''), 'bad');
+
+  s.lock = true;
+  setTimeout(() => { [a, b].forEach(c => c.el.classList.add('shake')); }, 350);
+  setTimeout(() => {
+    [a, b].forEach(c => {
+      c.el.classList.remove('flipped', 'shake');
+      c.el.setAttribute('aria-label', '蓋著的牌');
+    });
+    s.open = [];
+    s.lock = false;
+    if (s.players === 2) s.turn = (s.turn + 1) % 2;
+    renderStatus();
+  }, 1100);
+}
+
+function finish() {
+  clearInterval(state.timer);
+  const s = state;
+  s.elapsed = (Date.now() - s.start) / 1000;
+  let title = '🎉 全部完成！', text = '', stars = '', boardHtml = '';
+  const actions = [];
+
+  if (s.players === 2) {
+    const [p1, p2] = s.scores;
+    title = p1 === p2 ? '🤝 平手！' : `🏆 玩家 ${p1 > p2 ? 1 : 2} 獲勝！`;
+    text = `玩家 1：${p1} 對，玩家 2：${p2} 對`;
+    actions.push(['再玩一次', newGame]);
+  } else {
+    text = `${playerName()} 翻了 ${s.moves} 次（最少 ${s.pairs} 次），花了 ${fmtTime(s.elapsed)}。`;
+    const key = s.level || `free-${s.mode}-${s.pairs}`;
+    if (s.level) {
+      const L = LEVELS[s.level - 1];
+      const n = starsFor(L, s.moves);
+      Store.setStars(GAME, s.level, n);
+      stars = starText(n);
+      title = `🎉 第 ${s.level} 關過關！`;
+    }
+    const res = Store.addScore(GAME, key, { name: playerName(), score: s.moves, time: s.elapsed }, rankCompare);
+    if (res.rank) text += ` 排行榜第 ${res.rank} 名！`;
+    boardHtml = `<h3>${s.level ? `第 ${s.level} 關` : '自由玩'}排行榜</h3>` +
+      boardTable(Store.board(GAME, key), res.date, [
+        { label: '翻牌', get: e => e.score },
+        { label: '時間', get: e => fmtTime(e.time) },
+      ]);
+    if (s.level && s.level < LEVELS.length) actions.push(['下一關 →', () => playLevel(s.level + 1)]);
+    actions.push(['再玩一次', () => s.level ? playLevel(s.level) : newGame(), 'secondary']);
+    renderLevels();
+  }
+
+  $('#resultTitle').textContent = title;
+  $('#resultStars').textContent = stars;
+  $('#resultText').textContent = text;
+  $('#resultBoard').innerHTML = boardHtml;
+  const box = $('#resultActions');
+  box.innerHTML = '';
+  [...actions, ['關閉', () => {}, 'secondary']].forEach(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.className = 'btn ' + (cls || '');
+    b.textContent = label;
+    b.addEventListener('click', () => { $('#result').classList.remove('show'); fn(); });
+    box.appendChild(b);
+  });
+  setTimeout(() => $('#result').classList.add('show'), 600);
+}
+
+$('#start').addEventListener('click', newGame);
+bindPlayerInput();
+syncChips();
+// 預設進到第一個尚未過關的關卡
+currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.stars(GAME, i + 1)) + 1 || LEVELS.length);
+playLevel(currentLevel);
+</script>
+</body>
+</html>
