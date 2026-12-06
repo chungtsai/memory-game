@@ -13,6 +13,11 @@
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main>
+    <div class="picker-bar" id="pickerBar" hidden>
+      <span id="pickerText"></span>
+      <button class="chip" id="pickerOpen">更換關卡 ▾</button>
+    </div>
+    <div id="picker">
     <div class="tabs">
       <button class="chip" data-tab="levels">🏁 闖關</button>
       <button class="chip" data-tab="free">🎲 自由練習</button>
@@ -45,6 +50,8 @@
         <button class="chip" data-group="size" data-value="4">4×4 進階</button>
       </div>
     </section>
+
+    </div>
 
     <div class="status" id="status"></div>
     <div class="countdown" id="countdown"></div>
@@ -145,6 +152,17 @@ function syncChips() {
   renderLevels();
 }
 
+// 遊戲進行中把關卡選擇收折成一行，關卡結束後再展開
+function collapsePicker(collapsed) {
+  $('#picker').hidden = collapsed;
+  $('#pickerBar').hidden = !collapsed;
+  if (!run) return;
+  $('#pickerText').textContent = run.level
+    ? `🏁 第 ${run.level} 關・${levelDesc(configNow())}`
+    : `🎲 自由練習・${levelDesc(configNow())}`;
+}
+$('#pickerOpen').addEventListener('click', () => collapsePicker(false));
+
 function renderLevels() {
   const wrap = $('#levels');
   wrap.innerHTML = '';
@@ -156,7 +174,7 @@ function renderLevels() {
     b.disabled = !open || busy();
     b.setAttribute('aria-pressed', n === currentLevel);
     b.innerHTML = `<b>${open ? '' : '🔒 '}第 ${n} 關</b><small>${levelDesc(L)}</small><span class="stars">${starText(Store.stars(GAME, n))}</span>`;
-    b.addEventListener('click', () => { currentLevel = n; startRun(n); });
+    b.addEventListener('click', () => { currentLevel = n; startRun(n); collapsePicker(true); });
     wrap.appendChild(b);
   });
 }
@@ -257,6 +275,7 @@ function startRound() {
   positions.forEach((p, i) => { target[p] = colors[i]; });
 
   run.round++;
+  collapsePicker(true);
   state = {
     phase: 'show', target,
     answer: Array(n * n).fill(null),
@@ -373,6 +392,7 @@ function check() {
 }
 
 function finishLevel() {
+  collapsePicker(false);
   const lv = run.level;
   const max = LEVELS[lv - 1].blocks * ROUNDS_PER_LEVEL;
   const stars = run.perfect;
@@ -391,8 +411,8 @@ function finishLevel() {
   ]);
 
   const actions = [];
-  if (stars && lv < LEVELS.length) actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); }]);
-  actions.push(['再玩一次', () => startRun(lv), stars ? 'secondary' : '']);
+  if (stars && lv < LEVELS.length) actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); collapsePicker(true); }]);
+  actions.push(['再玩一次', () => { startRun(lv); collapsePicker(true); }, stars ? 'secondary' : '']);
   actions.push(['關閉', () => startRun(lv), 'secondary']);
   const box = $('#resultActions');
   box.innerHTML = '';

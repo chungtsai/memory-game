@@ -13,6 +13,11 @@
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main>
+    <div class="picker-bar" id="pickerBar" hidden>
+      <span id="pickerText"></span>
+      <button class="chip" id="pickerOpen">更換關卡 ▾</button>
+    </div>
+    <div id="picker">
     <div class="tabs">
       <button class="chip" data-tab="levels">🏁 闖關</button>
       <button class="chip" data-tab="free">🎲 自由玩</button>
@@ -48,6 +53,8 @@
         <button class="btn" id="start">開始新局</button>
       </div>
     </section>
+
+    </div>
 
     <div class="status" id="status"></div>
     <div class="message" id="message"></div>
@@ -116,6 +123,17 @@ function syncChips() {
   $('#freePanel').hidden = tab !== 'free';
 }
 
+// 遊戲進行中把關卡選擇收折成一行，結束後再展開
+function collapsePicker(collapsed) {
+  $('#picker').hidden = collapsed;
+  $('#pickerBar').hidden = !collapsed;
+  if (!state) return;
+  $('#pickerText').textContent = state.level
+    ? `🏁 第 ${state.level} 關・${levelDesc(LEVELS[state.level - 1])}`
+    : `🎲 自由玩・${state.mode === 'seq' ? '依序' : '圖案'} ${state.pairs} 對・${state.players} 人`;
+}
+$('#pickerOpen').addEventListener('click', () => collapsePicker(false));
+
 function renderLevels() {
   const wrap = $('#levels');
   wrap.innerHTML = '';
@@ -127,16 +145,17 @@ function renderLevels() {
     b.disabled = !open;
     b.setAttribute('aria-pressed', n === currentLevel && tab === 'levels');
     b.innerHTML = `<b>${open ? '' : '🔒 '}第 ${n} 關</b><small>${levelDesc(L)}</small><span class="stars">${starText(Store.stars(GAME, n))}</span>`;
-    b.addEventListener('click', () => playLevel(n));
+    b.addEventListener('click', () => playLevel(n, true));
     wrap.appendChild(b);
   });
 }
 
-function playLevel(n) {
+function playLevel(n, collapse = false) {
   currentLevel = n;
   const L = LEVELS[n - 1];
   startGame({ pairs: L.pairs, mode: L.mode, players: 1, level: n });
   renderLevels();
+  collapsePicker(collapse);
 }
 
 function newGame() {
@@ -223,6 +242,7 @@ function flip(idx) {
   if (s.lock || card.matched || s.open.includes(idx)) return;
   if (!s.start) {
     s.start = Date.now();
+    collapsePicker(true);
     s.timer = setInterval(() => { s.elapsed = Math.floor((Date.now() - s.start) / 1000); renderStatus(); }, 1000);
   }
   card.el.classList.add('flipped');
@@ -267,6 +287,7 @@ function flip(idx) {
 
 function finish() {
   clearInterval(state.timer);
+  collapsePicker(false);
   const s = state;
   s.elapsed = (Date.now() - s.start) / 1000;
   let title = '🎉 全部完成！', text = '', stars = '', boardHtml = '';
@@ -276,7 +297,7 @@ function finish() {
     const [p1, p2] = s.scores;
     title = p1 === p2 ? '🤝 平手！' : `🏆 玩家 ${p1 > p2 ? 1 : 2} 獲勝！`;
     text = `玩家 1：${p1} 對，玩家 2：${p2} 對`;
-    actions.push(['再玩一次', newGame]);
+    actions.push(['再玩一次', () => { newGame(); collapsePicker(true); }]);
   } else {
     text = `${playerName()} 翻了 ${s.moves} 次（最少 ${s.pairs} 次），花了 ${fmtTime(s.elapsed)}。`;
     const key = s.level || `free-${s.mode}-${s.pairs}`;
@@ -294,8 +315,8 @@ function finish() {
         { label: '翻牌', get: e => e.score },
         { label: '時間', get: e => fmtTime(e.time) },
       ]);
-    if (s.level && s.level < LEVELS.length) actions.push(['下一關 →', () => playLevel(s.level + 1)]);
-    actions.push(['再玩一次', () => s.level ? playLevel(s.level) : newGame(), 'secondary']);
+    if (s.level && s.level < LEVELS.length) actions.push(['下一關 →', () => playLevel(s.level + 1, true)]);
+    actions.push(['再玩一次', () => { s.level ? playLevel(s.level, true) : newGame(); collapsePicker(true); }, 'secondary']);
     renderLevels();
   }
 
@@ -315,7 +336,7 @@ function finish() {
   setTimeout(() => $('#result').classList.add('show'), 600);
 }
 
-$('#start').addEventListener('click', newGame);
+$('#start').addEventListener('click', () => { newGame(); collapsePicker(true); });
 bindPlayerInput();
 syncChips();
 // 預設進到第一個尚未過關的關卡
