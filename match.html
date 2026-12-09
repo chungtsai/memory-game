@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>記憶翻牌｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🃏 記憶翻牌</h1>
     <button class="chip picker-trigger" id="pickerOpen">🏁 第 1 關 ▾</button>
-    <a class="chip top-link hide-sm" href="rank.html#match">🏆 排行榜</a>
+    <a class="chip top-link" aria-label="排行榜" href="rank.html#match">🏆<span class="hide-sm"> 排行榜</span></a>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
@@ -76,7 +76,7 @@
     </div>
   </div>
 
-<script src="storage.js"></script>
+<script src="storage.js?v=20261209"></script>
 <script>
 const PICS = ['🍎','🐶','🚗','⭐','🐟','🌈','🍌','🐸','🎈','🦁','🌻','🚀','🐧','🍉','🦋','🎂','🐙','🍓','🎸','🐼'];
 const BRIGHT = ['#ffd6d6','#d6e8ff','#fff1b3','#d4f5d4','#ead6ff','#ffe0c2','#c9f2f0','#ffd1ec',
@@ -238,7 +238,6 @@ function renderBoard() {
 function renderStatus() {
   const s = state;
   let html = '';
-  if (s.level) html += `<div class="stat active">第 <b>${s.level}</b> 關</div>`;
   if (s.players === 2) {
     for (let p = 0; p < 2; p++) {
       html += `<div class="stat ${s.turn === p ? 'active' : ''}">玩家 ${p + 1}：<b>${s.scores[p]}</b> 對</div>`;
@@ -366,8 +365,7 @@ function finish() {
 }
 
 $('#start').addEventListener('click', () => { tab = 'free'; newGame(); openPicker(false); });
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(layoutBoard).observe($('.stage'));
-window.addEventListener('resize', layoutBoard);
+watchViewport($('.stage'), layoutBoard);
 bindPlayerInput();
 syncChips();
 // 預設進到第一個尚未過關的關卡

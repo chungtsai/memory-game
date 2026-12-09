@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>記憶猜題｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🎯 記憶猜題</h1>
     <button class="chip picker-trigger" id="pickerOpen">⚙️ 2 人・16 張・60 秒 ▾</button>
-    <a class="chip top-link hide-sm" href="rank.html#quiz">🏆 單人排行榜</a>
+    <a class="chip top-link" aria-label="排行榜" href="rank.html#quiz">🏆<span class="hide-sm"> 單人排行榜</span></a>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
@@ -72,7 +72,7 @@
     </div>
   </div>
 
-<script src="storage.js"></script>
+<script src="storage.js?v=20261209"></script>
 <script>
 const ITEMS = [
   { icon: '🍎', name: '蘋果' }, { icon: '🍌', name: '香蕉' }, { icon: '🍉', name: '西瓜' }, { icon: '🍓', name: '草莓' },
@@ -474,8 +474,7 @@ function finish() {
 }
 
 $('#start').addEventListener('click', startGame);
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(layoutBoard).observe($('.stage'));
-window.addEventListener('resize', layoutBoard);
+watchViewport($('.stage'), layoutBoard);
 bindPlayerInput();
 updatePickerTrigger();
 openPicker(true);

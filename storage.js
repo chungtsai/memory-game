@@ -91,10 +91,51 @@ function bestGrid(total, stageW, stageH, cardRatio = 0.75, gap = 8) {
   return best;
 }
 
+function stageSize(el) {
+  const rect = el && typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+  const w = (rect && rect.width) || (el && el.clientWidth) || (typeof window !== 'undefined' ? window.innerWidth - 24 : 360);
+  const h = (rect && rect.height) || (el && el.clientHeight) || (typeof window !== 'undefined' ? Math.max(160, window.innerHeight - 180) : 360);
+  return { w, h };
+}
+
 function fitBoardGrid(stageEl, boardEl, total) {
   if (!stageEl || !boardEl || !total) return;
   const gap = (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(boardEl).gap) : 0) || 8;
-  const { cols, rows } = bestGrid(total, stageEl.clientWidth, stageEl.clientHeight, 0.75, gap);
+  const { w, h } = stageSize(stageEl);
+  const { cols, rows, cardW } = bestGrid(total, w, h, 0.75, gap);
+  const cw = Math.max(28, Math.floor(cardW));
+  const ch = Math.max(37, Math.floor(cw / 0.75));
   boardEl.style.setProperty('--cols', cols);
   boardEl.style.setProperty('--rows', rows);
+  boardEl.style.setProperty('--card-w', cw + 'px');
+  boardEl.style.setProperty('--card-h', ch + 'px');
+}
+
+function fitDualGrid(wrapEl, gridsEl) {
+  if (!wrapEl || !gridsEl) return;
+  const { w, h } = stageSize(wrapEl);
+  const stacked = h > w;
+  gridsEl.classList.toggle('stacked', stacked);
+  const size = stacked
+    ? Math.min(320, w - 12, (h - 68) / 2)
+    : Math.min(320, (w - 28) / 2, h - 32);
+  gridsEl.style.setProperty('--grid-size', Math.max(96, Math.floor(size)) + 'px');
+}
+
+function watchViewport(el, cb) {
+  const syncHeight = () => {
+    if (typeof window !== 'undefined' && window.visualViewport && typeof document !== 'undefined' && document.body && document.body.classList.contains('game-page')) {
+      document.body.style.height = Math.round(window.visualViewport.height) + 'px';
+    }
+  };
+  const run = () => { syncHeight(); cb(); };
+  if (typeof ResizeObserver !== 'undefined' && el) new ResizeObserver(run).observe(el);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', run);
+    window.addEventListener('orientationchange', () => setTimeout(run, 120));
+    window.addEventListener('load', run);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', run);
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  setTimeout(run, 80);
 }

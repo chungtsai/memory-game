@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>九宮格位置複製｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🟥 九宮格位置複製</h1>
     <button class="chip picker-trigger" id="pickerOpen">🏁 第 1 關 ▾</button>
-    <a class="chip top-link hide-sm" href="rank.html#grid">🏆 排行榜</a>
+    <a class="chip top-link" aria-label="排行榜" href="rank.html#grid">🏆<span class="hide-sm"> 排行榜</span></a>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
@@ -98,7 +98,7 @@
     </div>
   </div>
 
-<script src="storage.js"></script>
+<script src="storage.js?v=20261209"></script>
 <script>
 const COLORS = [
   { name: '紅', hex: '#e5484d' },
@@ -219,10 +219,13 @@ function setMessage(text, kind = '') {
   m.className = 'message ' + kind;
 }
 
+function layoutGrids() {
+  fitDualGrid($('.grids-wrap'), $('.grids'));
+}
+
 function renderStatus() {
   let html = '';
   if (run.level) {
-    html += `<div class="stat active">第 <b>${run.level}</b> 關</div>`;
     html += `<div class="stat">題目：<b>${Math.min(run.round, ROUNDS_PER_LEVEL)}</b> / ${ROUNDS_PER_LEVEL}</div>`;
     html += `<div class="stat">答對積木：<b>${run.score}</b></div>`;
     html += `<div class="stat">全對：<b>${run.perfect}</b> 題</div>`;
@@ -294,6 +297,7 @@ function startRun(level) {
   syncChips();
   updatePickerTrigger();
   renderStatus();
+  layoutGrids();
 }
 
 function startRound() {
@@ -320,6 +324,7 @@ function startRound() {
   $('#hint').textContent = '';
   setMessage('仔細看！記住每個顏色的位置');
   setActions([['我記好了', startAnswer, 'secondary']]);
+  layoutGrids();
 
   let left = cfg.seconds;
   $('#countdown').textContent = `⏱️ ${left} 秒`;
@@ -345,6 +350,7 @@ function startAnswer() {
   setMessage('換你擺擺看！');
   $('#hint').textContent = '先點下面的積木，再點格子放上去；點已放好的積木可以拿回來。';
   renderAnswer();
+  layoutGrids();
 }
 
 function renderAnswer() {
@@ -424,6 +430,7 @@ function check() {
     setMessage(`🎉 連續 ${run.streak} 回全對！要不要多加一顆？`, 'good');
   }
   setActions(btns);
+  layoutGrids();
 }
 
 function finishLevel() {
@@ -470,6 +477,7 @@ function finishLevel() {
 }
 
 bindPlayerInput();
+watchViewport($('.grids-wrap'), layoutGrids);
 currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.passed(GAME, i + 1)) + 1 || LEVELS.length);
 startRun(currentLevel);
 </script>
