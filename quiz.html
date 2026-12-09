@@ -4,21 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>記憶猜題｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css?v=20261209">
+  <link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🎯 記憶猜題</h1>
     <button class="chip picker-trigger" id="pickerOpen">⚙️ 2 人・16 張・60 秒 ▾</button>
-    <a class="chip top-link" aria-label="排行榜" href="rank.html#quiz">🏆<span class="hide-sm"> 單人排行榜</span></a>
+    <div class="top-tools">
+      <button class="chip top-link" id="soundToggle" aria-label="開關音效">🔊</button>
+      <a class="chip top-link" aria-label="排行榜" href="rank.html#quiz">🏆<span class="hide-sm"> 單人排行榜</span></a>
+    </div>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
     <div class="scoreboard" id="scoreboard"></div>
     <div class="quiz-prompt" id="prompt" hidden></div>
     <div class="message" id="message"></div>
-    <div class="stage"><div class="board" id="board"></div></div>
+    <div class="stage"><div class="turn-banner" id="turnBanner" aria-live="polite"></div><div class="board" id="board"></div></div>
   </main>
 
   <div class="overlay picker-modal" id="pickerModal">
@@ -72,7 +75,7 @@
     </div>
   </div>
 
-<script src="storage.js?v=20261209"></script>
+<script src="storage.js?v=20261209b"></script>
 <script>
 const ITEMS = [
   { icon: '🍎', name: '蘋果' }, { icon: '🍌', name: '香蕉' }, { icon: '🍉', name: '西瓜' }, { icon: '🍓', name: '草莓' },
@@ -83,7 +86,7 @@ const ITEMS = [
   { icon: '🌻', name: '太陽花' }, { icon: '🌵', name: '仙人掌' }, { icon: '🎈', name: '氣球' }, { icon: '🎂', name: '蛋糕' },
   { icon: '🎸', name: '吉他' }, { icon: '⚽', name: '足球' }, { icon: '🎁', name: '禮物' }, { icon: '👑', name: '皇冠' },
 ];
-const PLAYER_COLORS = ['#e5484d', '#2f6fe0', '#2fae66', '#8e4ec6'];
+const PLAYER_COLORS = ['#e5484d', '#2f6fe0', '#239655', '#8e4ec6'];
 const MAX_TURN_STREAK = 3;
 const GAME = 'quiz';
 
@@ -105,12 +108,23 @@ function clearTimers() {
   state.memTimer = null;
   state.timers.forEach(id => clearTimeout(id));
   state.timers = [];
+  const banner = $('#turnBanner');
+  if (banner) banner.classList.remove('show');
 }
 
 function addTimer(fn, ms) {
   const id = setTimeout(fn, ms);
   state.timers.push(id);
   return id;
+}
+
+function showTurnBanner(text, color, ms = 1150) {
+  const b = $('#turnBanner');
+  if (!b) return;
+  b.textContent = text;
+  b.style.setProperty('--pcolor', color);
+  b.classList.add('show');
+  addTimer(() => b.classList.remove('show'), ms);
 }
 
 document.querySelectorAll('[data-group]').forEach(chip => {
@@ -260,15 +274,17 @@ function renderScoreboard() {
   state.players.forEach((p, i) => {
     const card = document.createElement('div');
     const isTurn = state.phase === 'quiz' && i === state.turn;
-    card.className = 'pcard' + (isTurn ? ' active' : '');
+    const isWaiting = state.phase === 'quiz' && multi && i !== state.turn;
+    card.className = 'pcard' + (isTurn ? ' active' : '') + (isWaiting ? ' waiting' : '');
     card.style.setProperty('--pcolor', p.color);
 
     const streakHint = p.streak > 0
       ? `・🔥 ${p.streak} 連擊` + (multi ? ` (${p.streak}/${MAX_TURN_STREAK})` : '')
       : '';
+    const turnTag = isTurn && multi ? `<span class="turn-now">👉 輪到你</span>` : '';
     card.innerHTML =
       `<div class="pcard-left">` +
-      `<div class="pcard-head"><span class="pdot" style="background:${p.color}"></span><span>${escapeHtml(p.name)}</span></div>` +
+      `<div class="pcard-head"><span class="pdot" style="background:${p.color}"></span><span>${escapeHtml(p.name)}</span>${turnTag}</div>` +
       `<div class="pcard-meta">答對 ${p.correct} 題${streakHint}</div>` +
       `</div>` +
       `<div class="pcard-score">${p.score} 分</div>`;
@@ -282,6 +298,7 @@ function renderPrompt() {
   box.hidden = false;
 
   if (state.phase === 'memorize') {
+    box.classList.remove('has-turn');
     const pct = Math.max(0, Math.min(100, ((state.memEnd - Date.now()) / (state.memSec * 1000)) * 100));
     const secEl = document.getElementById('memSecText');
     const fillEl = document.getElementById('memFill');
@@ -302,10 +319,12 @@ function renderPrompt() {
   const target = state.cards[state.queue[state.qIndex]];
   const p = state.players[state.turn];
   const multi = state.players.length > 1;
-  const turnText = multi ? `輪到 <b style="color:${p.color}">${escapeHtml(p.name)}</b>・` : '';
-  const streakText = p.streak > 0 ? `（本輪已連答 ${p.streak}${multi ? '/' + MAX_TURN_STREAK : ''}）` : '';
+  box.classList.add('has-turn');
+  box.style.setProperty('--pcolor', p.color);
+  const turnBadge = multi ? `<span class="turn-pill">👉 ${escapeHtml(p.name)} 的回合</span> ` : '';
+  const streakText = p.streak > 0 ? `（連答 ${p.streak}${multi ? '/' + MAX_TURN_STREAK : ''}）` : '';
   box.innerHTML =
-    `<div class="prompt-sub">${turnText}第 ${state.qIndex + 1} / ${state.queue.length} 題 ${streakText}</div>` +
+    `<div class="prompt-sub">${turnBadge}第 ${state.qIndex + 1} / ${state.queue.length} 題 ${streakText}</div>` +
     `<div class="prompt-target"><span>請找出：</span><span class="q-icon">${target.icon}</span><span class="q-name">${target.name}</span></div>`;
 }
 
@@ -325,6 +344,7 @@ function startQuiz() {
   renderPrompt();
   const first = state.players[0];
   setMessage(state.players.length > 1 ? `由 ${first.name} 先開始，找出題目指定的那張牌！` : '蓋牌完成！找出題目指定的那張牌！');
+  if (state.players.length > 1) showTurnBanner(`👉 由 ${first.name} 先開始！`, first.color);
 }
 
 function flip(idx) {
@@ -342,6 +362,7 @@ function flip(idx) {
 
   if (card.id === targetId) {
     p.streak++;
+    Sfx.ok(p.streak);
     p.bestStreak = Math.max(p.bestStreak, p.streak);
     const pts = comboPoints(p.streak);
     p.score += pts;
@@ -373,6 +394,7 @@ function flip(idx) {
         state.lock = false;
         renderScoreboard();
         renderPrompt();
+        showTurnBanner(`🔄 換 ${state.players[nextTurn].name} 作答！`, state.players[nextTurn].color);
       }, 850);
       return;
     }
@@ -394,6 +416,7 @@ function flip(idx) {
 
   p.wrong++;
   p.streak = 0;
+  Sfx.fail();
   const nextTurn = multi ? (state.turn + 1) % state.players.length : state.turn;
   setMessage(
     multi
@@ -415,6 +438,7 @@ function flip(idx) {
     state.lock = false;
     renderScoreboard();
     renderPrompt();
+    if (multi) showTurnBanner(`🔄 換 ${state.players[nextTurn].name} 作答！`, state.players[nextTurn].color);
   }, 950);
 }
 
@@ -471,11 +495,13 @@ function finish() {
     box.appendChild(b);
   });
   $('#result').classList.add('show');
+  Sfx.win();
 }
 
 $('#start').addEventListener('click', startGame);
 watchViewport($('.stage'), layoutBoard);
 bindPlayerInput();
+bindSoundToggle();
 updatePickerTrigger();
 openPicker(true);
 setMessage('設定人數與牌數後，按下「開始遊戲」即可開始 60 秒記憶！');

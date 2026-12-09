@@ -4,7 +4,7 @@ const Store = (() => {
   const load = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   };
-  let data = Object.assign({ player: '', progress: {}, boards: {} }, load());
+  let data = Object.assign({ player: '', muted: false, progress: {}, boards: {} }, load());
   const PASS_STARS = 2;
   const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 
@@ -12,6 +12,8 @@ const Store = (() => {
     PASS_STARS,
     get player() { return data.player; },
     set player(name) { data.player = (name || '').trim().slice(0, 12); save(); },
+    get muted() { return !!data.muted; },
+    set muted(v) { data.muted = !!v; save(); },
 
     // progress[game][level] = 最佳星數
     stars(game, level) { return (data.progress[game] || {})[level] || 0; },
@@ -36,6 +38,87 @@ const Store = (() => {
     clearBoard(game) { delete data.boards[game]; delete data.progress[game]; save(); },
   };
 })();
+
+// 共用音效：成功、失敗、過關（Web Audio API 合成，無需外部音檔）
+const Sfx = (() => {
+  let ctx = null;
+  function getCtx() {
+    if (ctx) return ctx;
+    if (typeof window === 'undefined') return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch { return null; }
+    return ctx;
+  }
+  function unlock() {
+    const c = getCtx();
+    if (c && c.state === 'suspended' && typeof c.resume === 'function') {
+      try { c.resume(); } catch {}
+    }
+  }
+  if (typeof document !== 'undefined') {
+    ['pointerdown', 'touchstart', 'keydown'].forEach(ev => {
+      document.addEventListener(ev, unlock, { once: true, passive: true });
+    });
+  }
+  function tone(freq, startOffset, duration, type = 'triangle', peak = 0.18) {
+    if (Store.muted) return;
+    const c = getCtx();
+    if (!c) return;
+    if (c.state === 'suspended' && typeof c.resume === 'function') {
+      try { c.resume(); } catch {}
+    }
+    const t0 = c.currentTime + startOffset;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(peak, t0 + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+  return {
+    ok(streak = 1) {
+      if (Store.muted) return;
+      const mult = Math.pow(2, (Math.min(Math.max(1, streak), 3) - 1) * 2 / 12);
+      tone(523.25 * mult, 0, 0.11, 'triangle', 0.18);
+      tone(659.25 * mult, 0.08, 0.16, 'triangle', 0.2);
+    },
+    fail() {
+      if (Store.muted) return;
+      tone(329.63, 0, 0.13, 'triangle', 0.14);
+      tone(261.63, 0.1, 0.2, 'triangle', 0.14);
+    },
+    win() {
+      if (Store.muted) return;
+      tone(523.25, 0, 0.12, 'triangle', 0.18);
+      tone(659.25, 0.1, 0.12, 'triangle', 0.18);
+      tone(783.99, 0.2, 0.14, 'triangle', 0.2);
+      tone(1046.5, 0.31, 0.36, 'triangle', 0.22);
+      tone(1318.51, 0.31, 0.32, 'sine', 0.09);
+    },
+  };
+})();
+
+function bindSoundToggle() {
+  const btn = document.getElementById('soundToggle');
+  if (!btn) return;
+  const sync = () => {
+    btn.textContent = Store.muted ? '🔇' : '🔊';
+    btn.setAttribute('aria-pressed', String(!Store.muted));
+    btn.title = Store.muted ? '開啟音效' : '靜音';
+  };
+  sync();
+  btn.addEventListener('click', () => {
+    Store.muted = !Store.muted;
+    sync();
+    if (!Store.muted) Sfx.ok();
+  });
+}
 
 // 把頁面上的 <input id="playerName"> 綁定到玩家名稱
 function bindPlayerInput() {

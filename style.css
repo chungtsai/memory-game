@@ -231,12 +231,22 @@ table.rank tr.me td { background: #fff0ea; font-weight: 700; }
 }
 .pcard {
   background: #fff; border: 2px solid var(--line); border-radius: 14px;
-  padding: 10px 12px; transition: border-color .15s, box-shadow .15s;
+  padding: 10px 12px; transition: border-color .15s, box-shadow .15s, opacity .15s, transform .15s;
 }
+.pcard.waiting { opacity: .58; background: #faf5ee; }
 .pcard.active {
+  background: var(--pcolor, var(--accent));
+  color: #fff;
   border-color: var(--pcolor, var(--accent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pcolor, var(--accent)) 25%, transparent);
-  background: #fffdf9;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--pcolor, var(--accent)) 40%, transparent);
+  transform: translateY(-1px);
+}
+.pcard.active .pcard-meta { color: rgba(255,255,255,.92); }
+.pcard.active .pdot { background: #fff !important; }
+.turn-now {
+  background: rgba(255,255,255,.22); color: #fff;
+  font-size: .72rem; padding: 1px 6px; border-radius: 999px;
+  font-weight: 700; white-space: nowrap;
 }
 .pcard-head { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
 .pcard-score { font-size: 1.45rem; font-weight: 800; line-height: 1.2; }
@@ -284,6 +294,7 @@ body.game-page main.game-main {
   padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
 }
 .picker-trigger { font-weight: 700; border-color: var(--accent); background: #fff0ea; padding: 6px 12px; font-size: .92rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.top-tools { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .top-link { text-decoration: none; padding: 6px 12px; font-size: .92rem; white-space: nowrap; flex-shrink: 0; }
 
 .game-page .status { margin: 0; gap: 8px; justify-content: center; flex-shrink: 0; }
@@ -295,6 +306,7 @@ body.game-page main.game-main {
 .game-page .btn { padding: 9px 18px; font-size: 1rem; }
 
 .stage {
+  position: relative;
   flex: 1; min-height: 0; width: 100%;
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
@@ -368,13 +380,34 @@ body.game-page .pcard {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .pcard-left { display: flex; flex-direction: column; min-width: 0; }
-body.game-page .pcard-head { margin: 0; font-size: .92rem; }
+body.game-page .pcard-head { margin: 0; font-size: .92rem; flex-wrap: wrap; gap: 3px 5px; }
+body.game-page .pcard-head span:nth-child(2) { white-space: nowrap; }
 body.game-page .pcard-meta { margin: 0; font-size: .78rem; }
 body.game-page .pcard-score { font-size: 1.2rem; white-space: nowrap; }
 body.game-page .quiz-prompt {
   margin: 0; padding: 8px 14px; border-radius: 14px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
 }
+body.game-page .quiz-prompt.has-turn {
+  border-color: var(--pcolor, var(--accent));
+  background: color-mix(in srgb, var(--pcolor, var(--accent)) 10%, #ffffff);
+}
+.turn-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--pcolor, var(--accent)); color: #fff;
+  font-weight: 800; padding: 3px 10px; border-radius: 999px;
+  font-size: .88rem; white-space: nowrap;
+}
+.turn-banner {
+  position: absolute; top: 10px; left: 50%;
+  transform: translateX(-50%) scale(.92);
+  background: var(--pcolor, var(--accent)); color: #fff;
+  font-weight: 800; font-size: 1.05rem; padding: 8px 18px; border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(0,0,0,.22);
+  pointer-events: none; opacity: 0; z-index: 5; white-space: nowrap;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.turn-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 body.game-page .prompt-sub { margin: 0; font-size: .9rem; }
 body.game-page .prompt-target { gap: 8px; }
 body.game-page .prompt-target .q-icon { font-size: 1.85rem; }
@@ -417,10 +450,13 @@ body.game-page .mem-bar { width: 160px; margin: 0; max-width: 40vw; }
     grid-column: 2; grid-row: 1;
     text-align: center; font-size: 1.05rem; margin: 0; overflow: visible;
   }
-  body.game-page header.top .top-link {
+  body.game-page header.top .top-tools {
     grid-column: 3; grid-row: 1;
+    justify-self: end; gap: 4px;
+  }
+  body.game-page header.top .top-link {
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 5px 10px; font-size: .92rem;
+    padding: 5px 8px; font-size: .88rem;
   }
   body.game-page header.top .picker-trigger {
     grid-column: 1 / -1; grid-row: 2;
@@ -438,6 +474,10 @@ body.game-page .mem-bar { width: 160px; margin: 0; max-width: 40vw; }
   body.game-page .quiz-prompt { padding: 6px 10px; gap: 6px 10px; }
   body.game-page .prompt-target .q-icon { font-size: 1.45rem; }
   body.game-page .prompt-target .q-name { font-size: 1.05rem; }
+  .turn-pill { font-size: .8rem; padding: 2px 8px; }
+  .turn-now { font-size: .66rem; padding: 1px 5px; }
+  body.game-page .pcard-score { font-size: 1.1rem; }
+  .turn-banner { font-size: .95rem; padding: 6px 14px; }
   .overlay { padding: 10px; }
   .overlay.picker-modal .box { padding: 14px; }
   .picker-modal .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -448,6 +488,7 @@ body.game-page .mem-bar { width: 160px; margin: 0; max-width: 40vw; }
   body.game-page header.top .back { padding: 4px 10px; font-size: .82rem; }
   body.game-page header.top h1 { font-size: .98rem; }
   .picker-trigger { padding: 4px 10px; font-size: .82rem; }
+  .top-tools { gap: 4px; }
   .top-link { padding: 4px 10px; font-size: .82rem; }
   body.game-page main.game-main { padding: 4px 12px 6px; gap: 4px; }
   .game-page .status { gap: 6px; }
@@ -466,6 +507,8 @@ body.game-page .mem-bar { width: 160px; margin: 0; max-width: 40vw; }
   body.game-page .prompt-sub { font-size: .78rem; }
   body.game-page .prompt-target .q-icon { font-size: 1.3rem; }
   body.game-page .prompt-target .q-name { font-size: .98rem; }
+  .turn-pill { font-size: .74rem; padding: 2px 7px; }
+  .turn-banner { font-size: .88rem; padding: 5px 12px; top: 6px; }
   body.game-page .grid-wrap h3 { font-size: .82rem; margin-bottom: 3px; }
   body.game-page .grid { padding: 6px; gap: 4px; }
   body.game-page .palette { min-height: 36px; gap: 6px; }

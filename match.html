@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>記憶翻牌｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css?v=20261209">
+  <link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🃏 記憶翻牌</h1>
     <button class="chip picker-trigger" id="pickerOpen">🏁 第 1 關 ▾</button>
-    <a class="chip top-link" aria-label="排行榜" href="rank.html#match">🏆<span class="hide-sm"> 排行榜</span></a>
+    <div class="top-tools">
+      <button class="chip top-link" id="soundToggle" aria-label="開關音效">🔊</button>
+      <a class="chip top-link" aria-label="排行榜" href="rank.html#match">🏆<span class="hide-sm"> 排行榜</span></a>
+    </div>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
@@ -76,7 +79,7 @@
     </div>
   </div>
 
-<script src="storage.js?v=20261209"></script>
+<script src="storage.js?v=20261209b"></script>
 <script>
 const PICS = ['🍎','🐶','🚗','⭐','🐟','🌈','🍌','🐸','🎈','🦁','🌻','🚀','🐧','🍉','🦋','🎂','🐙','🍓','🎸','🐼'];
 const BRIGHT = ['#ffd6d6','#d6e8ff','#fff1b3','#d4f5d4','#ead6ff','#ffe0c2','#c9f2f0','#ffd1ec',
@@ -282,12 +285,14 @@ function flip(idx) {
     s.matched++;
     s.scores[s.turn]++;
     if (s.mode === 'seq') s.need++;
+    Sfx.ok();
     setMessage(s.mode === 'seq' && s.matched < s.pairs ? `答對了！接著找 ${s.need}` : '配對成功！' + (s.players === 2 ? '再翻一次' : ''), 'good');
     renderStatus();
     if (s.matched === s.pairs) finish();
     return;
   }
 
+  Sfx.fail();
   if (same && !inOrder) setMessage(`是一對沒錯，但要先找 ${s.need} 喔！`, 'bad');
   else setMessage('不一樣，蓋回去～' + (s.players === 2 ? `換玩家 ${(s.turn + 1) % 2 + 1}` : ''), 'bad');
 
@@ -310,6 +315,7 @@ function finish() {
   const s = state;
   s.elapsed = (Date.now() - s.start) / 1000;
   let title = '🎉 全部完成！', text = '', stars = '', boardHtml = '';
+  let didPass = true;
   const actions = [];
 
   if (s.players === 2) {
@@ -327,6 +333,7 @@ function finish() {
       Store.setStars(GAME, s.level, n);
       stars = starText(n);
       passed = n >= Store.PASS_STARS;
+      didPass = passed;
       title = passed ? `🎉 第 ${s.level} 關過關！` : `💪 第 ${s.level} 關再試一次`;
       if (!passed) text += ` 至少要拿到 2 顆星（${starLimit(L, 2.4)} 次以內）才能開啟下一關喔！`;
     }
@@ -361,12 +368,17 @@ function finish() {
     b.addEventListener('click', () => { $('#result').classList.remove('show'); fn(); });
     box.appendChild(b);
   });
-  setTimeout(() => $('#result').classList.add('show'), 600);
+  setTimeout(() => {
+    $('#result').classList.add('show');
+    if (didPass) Sfx.win();
+    else Sfx.fail();
+  }, 600);
 }
 
 $('#start').addEventListener('click', () => { tab = 'free'; newGame(); openPicker(false); });
 watchViewport($('.stage'), layoutBoard);
 bindPlayerInput();
+bindSoundToggle();
 syncChips();
 // 預設進到第一個尚未過關的關卡
 currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.passed(GAME, i + 1)) + 1 || LEVELS.length);

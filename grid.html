@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>九宮格位置複製｜記憶力小遊戲</title>
-  <link rel="stylesheet" href="style.css?v=20261209">
+  <link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🟥 九宮格位置複製</h1>
     <button class="chip picker-trigger" id="pickerOpen">🏁 第 1 關 ▾</button>
-    <a class="chip top-link" aria-label="排行榜" href="rank.html#grid">🏆<span class="hide-sm"> 排行榜</span></a>
+    <div class="top-tools">
+      <button class="chip top-link" id="soundToggle" aria-label="開關音效">🔊</button>
+      <a class="chip top-link" aria-label="排行榜" href="rank.html#grid">🏆<span class="hide-sm"> 排行榜</span></a>
+    </div>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
   <main class="game-main">
@@ -98,7 +101,7 @@
     </div>
   </div>
 
-<script src="storage.js?v=20261209"></script>
+<script src="storage.js?v=20261209b"></script>
 <script>
 const COLORS = [
   { name: '紅', hex: '#e5484d' },
@@ -410,9 +413,11 @@ function check() {
 
   run.score += right;
   if (right === total) {
+    Sfx.ok();
     run.perfect++; run.streak++;
     setMessage(`🎉 全部正確！${total} 顆都對了`, 'good');
   } else {
+    Sfx.fail();
     run.streak = 0;
     setMessage(`對了 ${right} / ${total} 顆（位置對 ${posRight} 顆）`, right >= total / 2 ? 'good' : 'bad');
   }
@@ -473,10 +478,13 @@ function finishLevel() {
     box.appendChild(b);
   });
   $('#result').classList.add('show');
+  if (passed) Sfx.win();
+  else Sfx.fail();
   renderLevels();
 }
 
 bindPlayerInput();
+bindSoundToggle();
 watchViewport($('.grids-wrap'), layoutGrids);
 currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.passed(GAME, i + 1)) + 1 || LEVELS.length);
 startRun(currentLevel);
