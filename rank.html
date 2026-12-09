@@ -16,6 +16,7 @@
     <div class="tabs">
       <button class="chip" data-game="match">🃏 記憶翻牌</button>
       <button class="chip" data-game="grid">🟥 九宮格位置複製</button>
+      <button class="chip" data-game="quiz">🎯 記憶猜題</button>
     </div>
     <section class="panel">
       <div class="row" id="keys"></div>
@@ -29,16 +30,23 @@
 <script>
 const GAMES = {
   match: {
+    hasStars: true,
     cols: [{ label: '翻牌', get: e => e.score }, { label: '時間', get: e => fmtTime(e.time) }],
     label: k => /^\d+$/.test(k) ? `第 ${k} 關`
       : k.replace(/^free-(pic|seq)-(\d+)$/, (_, m, n) => `自由玩・${m === 'seq' ? '依序' : '圖案'} ${n} 對`),
   },
   grid: {
+    hasStars: true,
     cols: [{ label: '答對積木', get: e => e.score }, { label: '作答時間', get: e => fmtTime(e.time) }],
     label: k => `第 ${k} 關`,
   },
+  quiz: {
+    cols: [{ label: '分數', get: e => `${e.score} 分` }, { label: '作答時間', get: e => fmtTime(e.time) }],
+    label: k => `${k} 張牌`,
+  },
 };
-let game = location.hash === '#grid' ? 'grid' : 'match';
+const hashGame = location.hash.slice(1);
+let game = GAMES[hashGame] ? hashGame : 'match';
 let key = null;
 
 const $ = s => document.querySelector(s);
@@ -58,7 +66,7 @@ function render() {
     $('#keys').appendChild(b);
   });
   const list = key ? Store.board(game, key) : [];
-  const stars = key && /^\d+$/.test(key) ? `<p>你在這關的最佳星數：<span style="color:#f5a400">${starText(Store.stars(game, key))}</span></p>` : '';
+  const stars = GAMES[game].hasStars && key && /^\d+$/.test(key) ? `<p>你在這關的最佳星數：<span style="color:#f5a400">${starText(Store.stars(game, key))}</span></p>` : '';
   $('#board').innerHTML = stars + boardTable(list, null, GAMES[game].cols);
 }
 

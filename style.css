@@ -114,7 +114,7 @@ main { max-width: 960px; margin: 0 auto; padding: 20px; }
   position: relative; width: 100%; height: 100%;
   transition: transform .35s; transform-style: preserve-3d;
 }
-.mcard.flipped .inner, .mcard.matched .inner { transform: rotateY(180deg); }
+.mcard.flipped .inner, .mcard.matched .inner, .mcard.solved .inner { transform: rotateY(180deg); }
 .mcard .face {
   position: absolute; inset: 0; border-radius: 14px;
   display: flex; align-items: center; justify-content: center;
@@ -128,7 +128,7 @@ main { max-width: 960px; margin: 0 auto; padding: 20px; }
 .mcard .front {
   transform: rotateY(180deg);
   background: #fff; border: 3px solid var(--line);
-  font-size: clamp(1.8rem, 7vw, 3.2rem);
+  font-size: clamp(1.25rem, 5.5vw, 3rem);
 }
 .mcard .front.num { font-weight: 800; }
 .mcard.matched { cursor: default; }
@@ -214,3 +214,229 @@ table.rank tr.me td { background: #fff0ea; font-weight: 700; }
 }
 .picker-bar span { flex: 1; }
 .picker-bar[hidden], #picker[hidden] { display: none; }
+
+/* ---------- 記憶猜題 ---------- */
+.player-inputs { display: flex; flex-wrap: wrap; gap: 10px; }
+.player-field { display: flex; align-items: center; gap: 6px; font-size: .95rem; }
+.player-field input {
+  width: 7.5em; padding: 6px 10px; border-radius: 999px; border: 2px solid var(--line);
+  font-size: .95rem; font-family: inherit;
+}
+.pdot {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+}
+.scoreboard {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px; margin-bottom: 14px;
+}
+.pcard {
+  background: #fff; border: 2px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; transition: border-color .15s, box-shadow .15s;
+}
+.pcard.active {
+  border-color: var(--pcolor, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pcolor, var(--accent)) 25%, transparent);
+  background: #fffdf9;
+}
+.pcard-head { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 4px; }
+.pcard-score { font-size: 1.45rem; font-weight: 800; line-height: 1.2; }
+.pcard-meta { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.quiz-prompt {
+  background: #fff; border: 2px solid var(--accent); border-radius: 18px;
+  padding: 14px 18px; margin-bottom: 14px; text-align: center;
+}
+.quiz-prompt[hidden] { display: none; }
+.prompt-sub { font-size: .95rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+.prompt-target { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.prompt-target .q-icon { font-size: 2.6rem; line-height: 1; }
+.prompt-target .q-name { font-size: 1.5rem; font-weight: 800; }
+.mem-bar {
+  height: 10px; background: #f3e9dc; border-radius: 999px;
+  overflow: hidden; margin: 10px auto 0; max-width: 360px;
+}
+.mem-fill { height: 100%; background: var(--accent); transition: width .2s linear; }
+.mcard .front.quiz-front { flex-direction: column; gap: 2px; padding: 4px; }
+.quiz-icon { font-size: clamp(1.15rem, 5vw, 2.4rem); line-height: 1.1; }
+.quiz-label { font-size: clamp(.6rem, 2vw, .85rem); font-weight: 700; color: var(--ink); line-height: 1.1; }
+.mcard.solved { cursor: default; }
+.mcard.solved .front { border-color: var(--owner, var(--good)); background: #fffdf9; opacity: .72; }
+.owner-dot {
+  position: absolute; top: 5px; right: 5px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--owner, var(--good)); border: 2px solid #fff;
+}
+
+/* ---------- 單頁滿版遊戲視窗與彈出關卡選單 ---------- */
+body.game-page { height: 100dvh; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body.game-page header.top { padding: 8px 16px; gap: 10px; flex-shrink: 0; }
+body.game-page header.top h1 { font-size: 1.15rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.game-page main.game-main {
+  flex: 1; min-height: 0; width: 100%; max-width: 1080px; margin: 0 auto;
+  padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+}
+.picker-trigger { font-weight: 700; border-color: var(--accent); background: #fff0ea; padding: 6px 12px; font-size: .92rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.top-link { text-decoration: none; padding: 6px 12px; font-size: .92rem; white-space: nowrap; }
+
+.game-page .status { margin: 0; gap: 8px; justify-content: center; flex-shrink: 0; }
+.game-page .stat { padding: 5px 11px; font-size: .9rem; border-radius: 10px; }
+.game-page .stat b { font-size: 1.05rem; }
+.game-page .message { margin: 0; min-height: 1.4em; font-size: 1rem; text-align: center; flex-shrink: 0; }
+.game-page .hint { margin: 0; font-size: .88rem; }
+.game-page .actions { margin: 0; gap: 10px; flex-shrink: 0; }
+.game-page .btn { padding: 9px 18px; font-size: 1rem; }
+
+.stage {
+  flex: 1; min-height: 0; width: 100%; container-type: size;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+body.game-page .board {
+  --gap: 8px;
+  --card-w: min(
+    132px,
+    calc((100cqw - 4px - (var(--cols, 4) - 1) * var(--gap)) / var(--cols, 4)),
+    calc(((100cqh - 4px - (var(--rows, 4) - 1) * var(--gap)) / var(--rows, 4)) * 0.75)
+  );
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(var(--cols, 4), var(--card-w));
+  max-width: none;
+  margin: 0;
+  justify-content: center;
+  align-content: center;
+}
+body.game-page .mcard .front {
+  font-size: clamp(1rem, calc(var(--card-w) * 0.48), 3rem);
+  border-radius: clamp(8px, calc(var(--card-w) * 0.14), 14px);
+}
+body.game-page .mcard .back {
+  border-radius: clamp(8px, calc(var(--card-w) * 0.14), 14px);
+  border-width: clamp(2px, calc(var(--card-w) * 0.04), 4px);
+}
+body.game-page .quiz-icon { font-size: clamp(1.1rem, calc(var(--card-w) * 0.42), 2.5rem); line-height: 1.1; }
+body.game-page .quiz-label { font-size: clamp(10px, calc(var(--card-w) * 0.15), 14px); }
+
+/* 九宮格單頁自適應 */
+.hud-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+}
+.grids-wrap {
+  flex: 1; min-height: 0; width: 100%; container-type: size;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+body.game-page .grids { gap: 20px; align-items: center; justify-content: center; flex-wrap: nowrap; }
+body.game-page .grid-wrap h3 { margin: 0 0 6px; font-size: .95rem; }
+body.game-page .grid {
+  width: min(320px, calc((100cqw - 28px) / 2), calc(100cqh - 32px));
+  padding: 8px; gap: 6px;
+}
+.grid-controls { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+body.game-page .palette { margin: 0; min-height: 46px; gap: 10px; align-items: center; }
+body.game-page .swatch { width: 44px; height: 44px; border-radius: 12px; }
+.countdown-pill {
+  background: var(--accent); color: #fff; font-weight: 800;
+  padding: 5px 12px; border-radius: 10px; font-size: .95rem;
+}
+.countdown-pill[hidden] { display: none; }
+
+/* 記憶猜題單頁緊湊 HUD */
+body.game-page .scoreboard {
+  margin: 0; gap: 8px; flex-shrink: 0;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+body.game-page .pcard {
+  padding: 6px 10px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.pcard-left { display: flex; flex-direction: column; min-width: 0; }
+body.game-page .pcard-head { margin: 0; font-size: .92rem; }
+body.game-page .pcard-meta { margin: 0; font-size: .78rem; }
+body.game-page .pcard-score { font-size: 1.2rem; white-space: nowrap; }
+body.game-page .quiz-prompt {
+  margin: 0; padding: 8px 14px; border-radius: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+}
+body.game-page .prompt-sub { margin: 0; font-size: .9rem; }
+body.game-page .prompt-target { gap: 8px; }
+body.game-page .prompt-target .q-icon { font-size: 1.85rem; }
+body.game-page .prompt-target .q-name { font-size: 1.25rem; }
+body.game-page .mem-bar { width: 160px; margin: 0; max-width: 40vw; }
+
+/* 關卡 / 設定彈出視窗 */
+.overlay.picker-modal .box { max-width: 720px; text-align: left; padding: 20px 22px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.modal-head h2 { margin: 0; font-size: 1.25rem; }
+.modal-close {
+  border: none; background: #f3e9dc; color: var(--ink); border-radius: 999px;
+  padding: 6px 12px; font-size: .95rem; font-weight: 700; cursor: pointer;
+}
+.modal-close[hidden] { display: none; }
+.picker-modal .panel { margin-bottom: 0; border: none; padding: 0; }
+.picker-modal .levels { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.picker-modal .level { padding: 8px 6px; }
+.picker-modal .level b { font-size: 1.05rem; }
+
+@container (max-aspect-ratio: 1 / 1) {
+  body.game-page .grids { flex-direction: column; gap: 10px; }
+  body.game-page .grid { width: min(320px, calc(100cqw - 12px), calc((100cqh - 68px) / 2)); }
+}
+
+@media (max-width: 720px) {
+  .hide-sm { display: none; }
+  body.game-page header.top .name-box { display: none; }
+}
+
+@media (max-width: 640px) {
+  body.game-page header.top { padding: 6px 10px; gap: 6px; }
+  body.game-page header.top .back { padding: 5px 9px; font-size: .85rem; }
+  body.game-page header.top h1 { font-size: 1rem; }
+  .picker-trigger { padding: 5px 10px; font-size: .82rem; max-width: 48vw; }
+  body.game-page main.game-main { padding: 8px 10px 10px; gap: 6px; }
+  body.game-page .board { --gap: 6px; }
+  body.game-page .quiz-prompt { padding: 6px 10px; gap: 6px 10px; }
+  body.game-page .prompt-target .q-icon { font-size: 1.45rem; }
+  body.game-page .prompt-target .q-name { font-size: 1.05rem; }
+  .overlay { padding: 10px; }
+  .overlay.picker-modal .box { padding: 14px; }
+  .picker-modal .levels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+}
+
+@media (max-height: 520px) {
+  body.game-page header.top { padding: 4px 12px; gap: 6px; }
+  body.game-page header.top .back { padding: 4px 10px; font-size: .82rem; }
+  body.game-page header.top h1 { font-size: .98rem; }
+  .picker-trigger { padding: 4px 10px; font-size: .82rem; }
+  .top-link { padding: 4px 10px; font-size: .82rem; }
+  body.game-page main.game-main { padding: 4px 12px 6px; gap: 4px; }
+  .game-page .status { gap: 6px; }
+  .game-page .stat { padding: 3px 8px; font-size: .78rem; border-radius: 8px; }
+  .game-page .stat b { font-size: .92rem; }
+  .game-page .message { font-size: .84rem; min-height: 1.15em; }
+  .game-page .btn { padding: 5px 12px; font-size: .84rem; }
+  .game-page .hint { font-size: .76rem; }
+  body.game-page .board { --gap: 5px; }
+  body.game-page .scoreboard { gap: 6px; }
+  body.game-page .pcard { padding: 3px 8px; border-radius: 10px; }
+  body.game-page .pcard-head { font-size: .78rem; }
+  body.game-page .pcard-meta { font-size: .68rem; }
+  body.game-page .pcard-score { font-size: .98rem; }
+  body.game-page .quiz-prompt { padding: 4px 10px; gap: 8px; border-radius: 10px; }
+  body.game-page .prompt-sub { font-size: .78rem; }
+  body.game-page .prompt-target .q-icon { font-size: 1.3rem; }
+  body.game-page .prompt-target .q-name { font-size: .98rem; }
+  body.game-page .grid-wrap h3 { font-size: .82rem; margin-bottom: 3px; }
+  body.game-page .grid { width: min(320px, calc((100cqw - 24px) / 2), calc(100cqh - 24px)); padding: 6px; gap: 4px; }
+  body.game-page .palette { min-height: 36px; gap: 6px; }
+  body.game-page .swatch { width: 34px; height: 34px; border-radius: 9px; border-width: 3px; }
+  .grid-controls { gap: 3px; }
+  .countdown-pill { padding: 3px 9px; font-size: .82rem; }
+  .overlay { padding: 8px; }
+  .overlay .box { padding: 12px 16px; max-height: calc(100dvh - 16px); }
+  .modal-head { margin-bottom: 6px; }
+  .modal-head h2 { font-size: 1.05rem; }
+  .picker-modal .tabs { margin-bottom: 8px; }
+  .picker-modal .levels { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; }
+  .picker-modal .level { padding: 5px 4px; }
+  .picker-modal .level b { font-size: .9rem; }
+  .picker-modal .level small { font-size: .72rem; }
+  .big-stars { font-size: 1.5rem; margin: 2px 0 4px; }
+}

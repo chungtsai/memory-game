@@ -5,9 +5,11 @@ const Store = (() => {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   };
   let data = Object.assign({ player: '', progress: {}, boards: {} }, load());
+  const PASS_STARS = 2;
   const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 
   return {
+    PASS_STARS,
     get player() { return data.player; },
     set player(name) { data.player = (name || '').trim().slice(0, 12); save(); },
 
@@ -17,7 +19,8 @@ const Store = (() => {
       data.progress[game] = data.progress[game] || {};
       if (stars > (data.progress[game][level] || 0)) { data.progress[game][level] = stars; save(); }
     },
-    unlocked(game, level) { return level === 1 || this.stars(game, level - 1) > 0; },
+    passed(game, level) { return this.stars(game, level) >= PASS_STARS; },
+    unlocked(game, level) { return level === 1 || this.passed(game, level - 1); },
 
     // entry: { name, score, time, detail, date }；compare 決定排序（小者在前）
     board(game, level) { return ((data.boards[game] || {})[level]) || []; },
@@ -64,4 +67,34 @@ function boardTable(list, highlightDate, cols) {
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// 依目前舞台寬高自動計算最適合的行列數（直立／橫放皆可完整放入單一畫面）
+function bestGrid(total, stageW, stageH, cardRatio = 0.75, gap = 8) {
+  const w = Math.max(120, stageW || 360);
+  const h = Math.max(120, stageH || 360);
+  const targetRatio = Math.min(1.5, Math.max(0.65, w / h));
+  let best = { cols: 1, rows: total, cardW: 0, score: -1 };
+  for (let cols = 1; cols <= total; cols++) {
+    const rows = Math.ceil(total / cols);
+    const maxW = (w - 4 - (cols - 1) * gap) / cols;
+    const maxH = (h - 4 - (rows - 1) * gap) / rows;
+    if (maxW <= 0 || maxH <= 0) continue;
+    const cardW = Math.min(132, maxW, maxH * cardRatio);
+    const eff = Math.min(cardW, 88);
+    const empty = cols * rows - total;
+    const gridRatio = cols / rows;
+    const ratioFit = Math.min(gridRatio / targetRatio, targetRatio / gridRatio);
+    const score = eff * (1 - empty * 0.035) + ratioFit * 20;
+    if (score > best.score) best = { cols, rows, cardW, score };
+  }
+  return best;
+}
+
+function fitBoardGrid(stageEl, boardEl, total) {
+  if (!stageEl || !boardEl || !total) return;
+  const gap = (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(boardEl).gap) : 0) || 8;
+  const { cols, rows } = bestGrid(total, stageEl.clientWidth, stageEl.clientHeight, 0.75, gap);
+  boardEl.style.setProperty('--cols', cols);
+  boardEl.style.setProperty('--rows', rows);
 }

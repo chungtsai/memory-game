@@ -25,7 +25,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp index.html match.html grid.html rank.html style.css storage.js _site/
+          cp index.html match.html grid.html quiz.html rank.html style.css storage.js _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

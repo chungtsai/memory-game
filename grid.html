@@ -6,72 +6,87 @@
   <title>九宮格位置複製｜記憶力小遊戲</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="game-page">
   <header class="top">
     <a class="back" href="./">← 首頁</a>
     <h1>🟥 九宮格位置複製</h1>
+    <button class="chip picker-trigger" id="pickerOpen">🏁 第 1 關 ▾</button>
+    <a class="chip top-link hide-sm" href="rank.html#grid">🏆 排行榜</a>
     <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
   </header>
-  <main>
-    <div class="picker-bar" id="pickerBar" hidden>
-      <span id="pickerText"></span>
-      <button class="chip" id="pickerOpen">更換關卡 ▾</button>
+  <main class="game-main">
+    <div class="hud-row">
+      <div class="status" id="status"></div>
+      <span class="countdown-pill" id="countdown" hidden></span>
     </div>
-    <div id="picker">
-    <div class="tabs">
-      <button class="chip" data-tab="levels">🏁 闖關</button>
-      <button class="chip" data-tab="free">🎲 自由練習</button>
-      <a class="chip" href="rank.html#grid" style="text-decoration:none">🏆 排行榜</a>
-    </div>
+    <div class="message" id="message"></div>
 
-    <section class="panel" id="levelsPanel">
-      <div class="levels" id="levels"></div>
-      <p class="hint" style="text-align:left">每關 3 題，全對一題得一顆星，至少一顆星即過關。排行榜依答對積木數、再依作答時間排名。</p>
-    </section>
-
-    <section class="panel" id="freePanel" hidden>
-      <div class="row">
-        <span class="label">積木數量</span>
-        <button class="chip" data-group="blocks" data-value="2">2 顆</button>
-        <button class="chip" data-group="blocks" data-value="3">3 顆</button>
-        <button class="chip" data-group="blocks" data-value="4">4 顆</button>
-        <button class="chip" data-group="blocks" data-value="5">5 顆</button>
-        <button class="chip" data-group="blocks" data-value="6">6 顆</button>
-      </div>
-      <div class="row">
-        <span class="label">記憶時間</span>
-        <button class="chip" data-group="seconds" data-value="5">5 秒</button>
-        <button class="chip" data-group="seconds" data-value="10">10 秒</button>
-        <button class="chip" data-group="seconds" data-value="15">15 秒</button>
-      </div>
-      <div class="row">
-        <span class="label">格子</span>
-        <button class="chip" data-group="size" data-value="3">3×3 九宮格</button>
-        <button class="chip" data-group="size" data-value="4">4×4 進階</button>
-      </div>
-    </section>
-
-    </div>
-
-    <div class="status" id="status"></div>
-    <div class="countdown" id="countdown"></div>
-    <div class="message" id="message" style="text-align:center"></div>
-
-    <div class="grids">
-      <div class="grid-wrap">
-        <h3>題目</h3>
-        <div class="grid" id="target"></div>
-      </div>
-      <div class="grid-wrap">
-        <h3>你的答案</h3>
-        <div class="grid" id="answer"></div>
+    <div class="grids-wrap">
+      <div class="grids">
+        <div class="grid-wrap">
+          <h3>題目</h3>
+          <div class="grid" id="target"></div>
+        </div>
+        <div class="grid-wrap">
+          <h3>你的答案</h3>
+          <div class="grid" id="answer"></div>
+        </div>
       </div>
     </div>
 
-    <div class="palette" id="palette"></div>
-    <p class="hint" id="hint"></p>
-    <div class="actions" id="actions"></div>
+    <div class="grid-controls">
+      <div class="palette" id="palette"></div>
+      <p class="hint" id="hint"></p>
+      <div class="actions" id="actions"></div>
+    </div>
   </main>
+
+  <div class="overlay picker-modal" id="pickerModal">
+    <div class="box">
+      <div class="modal-head">
+        <h2>選擇關卡與練習</h2>
+        <button class="modal-close" id="pickerClose">✕ 關閉</button>
+      </div>
+      <div class="tabs">
+        <button class="chip" data-tab="levels">🏁 闖關</button>
+        <button class="chip" data-tab="free">🎲 自由練習</button>
+        <a class="chip" href="rank.html#grid" style="text-decoration:none">🏆 排行榜</a>
+      </div>
+
+      <section class="panel" id="levelsPanel">
+        <div class="levels" id="levels"></div>
+        <p class="hint" style="text-align:left;margin-top:10px">每關 3 題，全對一題得一顆星，至少拿到 2 顆星（全對 2 題）才會開啟下一關。排行榜依答對積木數、再依作答時間排名。</p>
+      </section>
+
+      <section class="panel" id="freePanel" hidden>
+        <div class="row">
+          <span class="label">積木數量</span>
+          <button class="chip" data-group="blocks" data-value="2">2 顆</button>
+          <button class="chip" data-group="blocks" data-value="3">3 顆</button>
+          <button class="chip" data-group="blocks" data-value="4">4 顆</button>
+          <button class="chip" data-group="blocks" data-value="5">5 顆</button>
+          <button class="chip" data-group="blocks" data-value="6">6 顆</button>
+          <button class="chip" data-group="blocks" data-value="7">7 顆</button>
+          <button class="chip" data-group="blocks" data-value="8">8 顆</button>
+        </div>
+        <div class="row">
+          <span class="label">記憶時間</span>
+          <button class="chip" data-group="seconds" data-value="5">5 秒</button>
+          <button class="chip" data-group="seconds" data-value="10">10 秒</button>
+          <button class="chip" data-group="seconds" data-value="15">15 秒</button>
+        </div>
+        <div class="row">
+          <span class="label">格子</span>
+          <button class="chip" data-group="size" data-value="3">3×3 九宮格</button>
+          <button class="chip" data-group="size" data-value="4">4×4 進階</button>
+          <button class="chip" data-group="size" data-value="5">5×5 挑戰</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="startFree">開始自由練習</button>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <div class="overlay" id="result">
     <div class="box">
@@ -92,6 +107,8 @@ const COLORS = [
   { name: '綠', hex: '#2fae66' },
   { name: '紫', hex: '#8e4ec6' },
   { name: '橘', hex: '#f07a1a' },
+  { name: '粉', hex: '#f06292' },
+  { name: '青', hex: '#00acc1' },
 ];
 const LEVELS = [
   { blocks: 2, size: 3, seconds: 10 },
@@ -104,6 +121,16 @@ const LEVELS = [
   { blocks: 5, size: 4, seconds: 10 },
   { blocks: 6, size: 4, seconds: 10 },
   { blocks: 6, size: 4, seconds: 5 },
+  { blocks: 7, size: 4, seconds: 10 },
+  { blocks: 7, size: 4, seconds: 5 },
+  { blocks: 8, size: 4, seconds: 10 },
+  { blocks: 8, size: 4, seconds: 5 },
+  { blocks: 5, size: 5, seconds: 10 },
+  { blocks: 6, size: 5, seconds: 10 },
+  { blocks: 6, size: 5, seconds: 5 },
+  { blocks: 7, size: 5, seconds: 10 },
+  { blocks: 7, size: 5, seconds: 5 },
+  { blocks: 8, size: 5, seconds: 5 },
 ];
 const ROUNDS_PER_LEVEL = 3;
 const GAME = 'grid';
@@ -120,48 +147,50 @@ let tick;
 
 const $ = s => document.querySelector(s);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const busy = () => state.phase === 'show' || state.phase === 'answer';
 
 document.querySelectorAll('[data-group]').forEach(chip => {
   chip.addEventListener('click', () => {
-    if (busy()) return;
     settings[chip.dataset.group] = chip.dataset.value;
     syncChips();
-    startRun(0);
   });
 });
 document.querySelectorAll('[data-tab]').forEach(chip => {
   chip.addEventListener('click', () => {
-    if (busy()) return;
     tab = chip.dataset.tab;
     syncChips();
-    startRun(tab === 'levels' ? currentLevel : 0);
   });
+});
+$('#startFree').addEventListener('click', () => {
+  tab = 'free';
+  startRun(0);
+  openPicker(false);
 });
 function syncChips() {
   document.querySelectorAll('[data-group]').forEach(c => {
     c.setAttribute('aria-pressed', settings[c.dataset.group] === c.dataset.value);
-    c.disabled = busy();
   });
   document.querySelectorAll('[data-tab]').forEach(c => {
     c.setAttribute('aria-pressed', tab === c.dataset.tab);
-    c.disabled = busy();
   });
   $('#levelsPanel').hidden = tab !== 'levels';
   $('#freePanel').hidden = tab !== 'free';
   renderLevels();
 }
 
-// 遊戲進行中把關卡選擇收折成一行，關卡結束後再展開
-function collapsePicker(collapsed) {
-  $('#picker').hidden = collapsed;
-  $('#pickerBar').hidden = !collapsed;
+function updatePickerTrigger() {
   if (!run) return;
-  $('#pickerText').textContent = run.level
-    ? `🏁 第 ${run.level} 關・${levelDesc(configNow())}`
-    : `🎲 自由練習・${levelDesc(configNow())}`;
+  $('#pickerOpen').textContent = run.level
+    ? `🏁 第 ${run.level} 關・${levelDesc(configNow())} ▾`
+    : `🎲 自由練習・${levelDesc(configNow())} ▾`;
 }
-$('#pickerOpen').addEventListener('click', () => collapsePicker(false));
+function openPicker(open) {
+  if (open) syncChips();
+  $('#pickerModal').classList.toggle('show', open);
+}
+$('#pickerOpen').addEventListener('click', () => openPicker(true));
+$('#pickerClose').addEventListener('click', () => openPicker(false));
+$('#pickerModal').addEventListener('click', e => { if (e.target === $('#pickerModal')) openPicker(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') openPicker(false); });
 
 function renderLevels() {
   const wrap = $('#levels');
@@ -171,10 +200,10 @@ function renderLevels() {
     const b = document.createElement('button');
     b.className = 'level';
     const open = Store.unlocked(GAME, n);
-    b.disabled = !open || busy();
-    b.setAttribute('aria-pressed', n === currentLevel);
+    b.disabled = !open;
+    b.setAttribute('aria-pressed', n === currentLevel && tab === 'levels');
     b.innerHTML = `<b>${open ? '' : '🔒 '}第 ${n} 關</b><small>${levelDesc(L)}</small><span class="stars">${starText(Store.stars(GAME, n))}</span>`;
-    b.addEventListener('click', () => { currentLevel = n; startRun(n); collapsePicker(true); });
+    b.addEventListener('click', () => { tab = 'levels'; currentLevel = n; startRun(n); openPicker(false); });
     wrap.appendChild(b);
   });
 }
@@ -258,10 +287,12 @@ function startRun(level) {
   drawGrid($('#answer'), empty);
   $('#palette').innerHTML = '';
   $('#countdown').textContent = '';
+  $('#countdown').hidden = true;
   $('#hint').textContent = '';
   setMessage((level ? `第 ${level} 關（${levelDesc(cfg)}）` : '') + `準備好就按「開始」，題目會出現 ${cfg.seconds} 秒`);
   setActions([['開始', startRound]]);
   syncChips();
+  updatePickerTrigger();
   renderStatus();
 }
 
@@ -275,7 +306,6 @@ function startRound() {
   positions.forEach((p, i) => { target[p] = colors[i]; });
 
   run.round++;
-  collapsePicker(true);
   state = {
     phase: 'show', target,
     answer: Array(n * n).fill(null),
@@ -292,17 +322,22 @@ function startRound() {
   setActions([['我記好了', startAnswer, 'secondary']]);
 
   let left = cfg.seconds;
-  $('#countdown').textContent = left;
+  $('#countdown').textContent = `⏱️ ${left} 秒`;
+  $('#countdown').hidden = false;
   tick = setInterval(() => {
     left--;
-    $('#countdown').textContent = left > 0 ? left : '';
-    if (left <= 0) startAnswer();
+    if (left > 0) {
+      $('#countdown').textContent = `⏱️ ${left} 秒`;
+    } else {
+      startAnswer();
+    }
   }, 1000);
 }
 
 function startAnswer() {
   clearInterval(tick);
   $('#countdown').textContent = '';
+  $('#countdown').hidden = true;
   state.phase = 'answer';
   state.answerStart = Date.now();
   syncChips();
@@ -384,7 +419,7 @@ function check() {
   }
   const btns = [['再來一題', startRound]];
   const n = Number(settings.blocks);
-  if (right === total && run.streak >= 2 && n < 6) {
+  if (right === total && run.streak >= 2 && n < COLORS.length) {
     btns.push([`挑戰 ${n + 1} 顆`, () => { settings.blocks = String(n + 1); run.streak = 0; syncChips(); startRound(); }, 'secondary']);
     setMessage(`🎉 連續 ${run.streak} 回全對！要不要多加一顆？`, 'good');
   }
@@ -392,18 +427,19 @@ function check() {
 }
 
 function finishLevel() {
-  collapsePicker(false);
   const lv = run.level;
   const max = LEVELS[lv - 1].blocks * ROUNDS_PER_LEVEL;
   const stars = run.perfect;
   Store.setStars(GAME, lv, stars);
+  const passed = stars >= Store.PASS_STARS;
+  const nextOpen = lv < LEVELS.length && Store.unlocked(GAME, lv + 1);
   const res = Store.addScore(GAME, lv, { name: playerName(), score: run.score, time: run.time }, rankCompare);
 
-  $('#resultTitle').textContent = stars ? `🎉 第 ${lv} 關過關！` : `💪 第 ${lv} 關再試一次`;
+  $('#resultTitle').textContent = passed ? `🎉 第 ${lv} 關過關！` : `💪 第 ${lv} 關再試一次`;
   $('#resultStars').textContent = starText(stars);
   $('#resultText').textContent =
     `${playerName()} 答對 ${run.score} / ${max} 顆積木，全對 ${run.perfect} 題，作答 ${fmtTime(run.time)}。` +
-    (stars ? '' : '至少要有一題全對才能過關喔！') +
+    (passed ? '' : '至少要拿到 2 顆星（全對 2 題）才能開啟下一關喔！') +
     (res.rank ? ` 排行榜第 ${res.rank} 名！` : '');
   $('#resultBoard').innerHTML = `<h3>第 ${lv} 關排行榜</h3>` + boardTable(Store.board(GAME, lv), res.date, [
     { label: '答對', get: e => `${e.score} / ${max}` },
@@ -411,8 +447,14 @@ function finishLevel() {
   ]);
 
   const actions = [];
-  if (stars && lv < LEVELS.length) actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); collapsePicker(true); }]);
-  actions.push(['再玩一次', () => { startRun(lv); collapsePicker(true); }, stars ? 'secondary' : '']);
+  if (passed && nextOpen) {
+    actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); }]);
+    actions.push(['再玩一次', () => startRun(lv), 'secondary']);
+  } else {
+    actions.push(['再玩一次', () => startRun(lv)]);
+    if (nextOpen) actions.push(['下一關 →', () => { currentLevel = lv + 1; startRun(lv + 1); }, 'secondary']);
+  }
+  actions.push(['更換關卡', () => openPicker(true), 'secondary']);
   actions.push(['關閉', () => startRun(lv), 'secondary']);
   const box = $('#resultActions');
   box.innerHTML = '';
@@ -428,7 +470,7 @@ function finishLevel() {
 }
 
 bindPlayerInput();
-currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.stars(GAME, i + 1)) + 1 || LEVELS.length);
+currentLevel = Math.max(1, LEVELS.findIndex((_, i) => !Store.passed(GAME, i + 1)) + 1 || LEVELS.length);
 startRun(currentLevel);
 </script>
 </body>

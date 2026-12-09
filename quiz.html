@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>記憶猜題｜記憶力小遊戲</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="game-page">
+  <header class="top">
+    <a class="back" href="./">← 首頁</a>
+    <h1>🎯 記憶猜題</h1>
+    <button class="chip picker-trigger" id="pickerOpen">⚙️ 2 人・16 張・60 秒 ▾</button>
+    <a class="chip top-link hide-sm" href="rank.html#quiz">🏆 單人排行榜</a>
+    <label class="name-box">玩家 <input id="playerName" placeholder="輸入名字" maxlength="12"></label>
+  </header>
+  <main class="game-main">
+    <div class="scoreboard" id="scoreboard"></div>
+    <div class="quiz-prompt" id="prompt" hidden></div>
+    <div class="message" id="message"></div>
+    <div class="stage"><div class="board" id="board"></div></div>
+  </main>
+
+  <div class="overlay picker-modal" id="pickerModal">
+    <div class="box">
+      <div class="modal-head">
+        <h2>記憶猜題設定</h2>
+        <button class="modal-close" id="pickerClose">✕ 關閉</button>
+      </div>
+      <div class="tabs">
+        <a class="chip" href="rank.html#quiz" style="text-decoration:none">🏆 單人排行榜</a>
+      </div>
+      <section class="panel">
+        <div class="row">
+          <span class="label">人數</span>
+          <button class="chip" data-group="players" data-value="1">1 人</button>
+          <button class="chip" data-group="players" data-value="2">2 人</button>
+          <button class="chip" data-group="players" data-value="3">3 人</button>
+          <button class="chip" data-group="players" data-value="4">4 人</button>
+        </div>
+        <div class="row">
+          <span class="label">牌數</span>
+          <button class="chip" data-group="cards" data-value="12">簡單 12 張</button>
+          <button class="chip" data-group="cards" data-value="16">標準 16 張</button>
+          <button class="chip" data-group="cards" data-value="20">進階 20 張</button>
+          <button class="chip" data-group="cards" data-value="24">挑戰 24 張</button>
+        </div>
+        <div class="row">
+          <span class="label">記憶時間</span>
+          <button class="chip" data-group="seconds" data-value="30">30 秒</button>
+          <button class="chip" data-group="seconds" data-value="60">60 秒</button>
+          <button class="chip" data-group="seconds" data-value="90">90 秒</button>
+        </div>
+        <div class="row" id="playerNamesRow">
+          <span class="label">玩家名字</span>
+          <div class="player-inputs" id="playerInputs"></div>
+        </div>
+        <p class="hint" style="text-align:left;margin-top:12px">開局先記住全部牌的位置（預設 60 秒，可提前開始），蓋牌後依題目翻牌！答對 +10 分，連擊第 2 題 +15 分、第 3 題 +20 分；翻對可連續答題（多人最多連答 3 題），翻錯蓋回且題目繼續由下一位作答。</p>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="start">開始遊戲</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="overlay" id="result">
+    <div class="box">
+      <h2 id="resultTitle"></h2>
+      <p id="resultText"></p>
+      <div id="resultBoard"></div>
+      <div class="actions" id="resultActions"></div>
+    </div>
+  </div>
+
+<script src="storage.js"></script>
+<script>
+const ITEMS = [
+  { icon: '🍎', name: '蘋果' }, { icon: '🍌', name: '香蕉' }, { icon: '🍉', name: '西瓜' }, { icon: '🍓', name: '草莓' },
+  { icon: '🐶', name: '小狗' }, { icon: '🐱', name: '小貓' }, { icon: '🐸', name: '青蛙' }, { icon: '🦁', name: '獅子' },
+  { icon: '🐼', name: '熊貓' }, { icon: '🐧', name: '企鵝' }, { icon: '🐟', name: '小魚' }, { icon: '🐙', name: '章魚' },
+  { icon: '🦋', name: '蝴蝶' }, { icon: '🐝', name: '蜜蜂' }, { icon: '🚗', name: '汽車' }, { icon: '🚀', name: '火箭' },
+  { icon: '✈️', name: '飛機' }, { icon: '🚂', name: '火車' }, { icon: '⭐', name: '星星' }, { icon: '🌈', name: '彩虹' },
+  { icon: '🌻', name: '太陽花' }, { icon: '🌵', name: '仙人掌' }, { icon: '🎈', name: '氣球' }, { icon: '🎂', name: '蛋糕' },
+  { icon: '🎸', name: '吉他' }, { icon: '⚽', name: '足球' }, { icon: '🎁', name: '禮物' }, { icon: '👑', name: '皇冠' },
+];
+const PLAYER_COLORS = ['#e5484d', '#2f6fe0', '#2fae66', '#8e4ec6'];
+const MAX_TURN_STREAK = 3;
+const GAME = 'quiz';
+
+const settings = { players: '2', cards: '16', seconds: '60' };
+const customNames = ['', '', '', ''];
+let state = null;
+
+const $ = s => document.querySelector(s);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const comboPoints = streak => streak <= 1 ? 10 : streak === 2 ? 15 : 20;
+const rankCompare = (a, b) => b.score - a.score || a.time - b.time;
+function layoutBoard() {
+  if (state) fitBoardGrid($('.stage'), $('#board'), state.cards.length);
+}
+
+function clearTimers() {
+  if (!state) return;
+  clearInterval(state.memTimer);
+  state.memTimer = null;
+  state.timers.forEach(id => clearTimeout(id));
+  state.timers = [];
+}
+
+function addTimer(fn, ms) {
+  const id = setTimeout(fn, ms);
+  state.timers.push(id);
+  return id;
+}
+
+document.querySelectorAll('[data-group]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    settings[chip.dataset.group] = chip.dataset.value;
+    syncChips();
+    if (chip.dataset.group === 'players') renderPlayerInputs();
+  });
+});
+
+function syncChips() {
+  document.querySelectorAll('[data-group]').forEach(c =>
+    c.setAttribute('aria-pressed', settings[c.dataset.group] === c.dataset.value));
+}
+
+function renderPlayerInputs() {
+  const n = Number(settings.players);
+  $('#playerNamesRow').hidden = n <= 1;
+  const wrap = $('#playerInputs');
+  wrap.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const label = document.createElement('label');
+    label.className = 'player-field';
+    const dot = document.createElement('span');
+    dot.className = 'pdot';
+    dot.style.background = PLAYER_COLORS[i];
+    const input = document.createElement('input');
+    input.placeholder = `玩家 ${i + 1}`;
+    input.maxLength = 10;
+    if (i === 0 && !customNames[0] && Store.player) customNames[0] = Store.player.slice(0, 10);
+    input.value = customNames[i];
+    input.addEventListener('input', () => { customNames[i] = input.value; });
+    label.append(dot, input);
+    wrap.appendChild(label);
+  }
+}
+
+function updatePickerTrigger() {
+  $('#pickerOpen').textContent = `⚙️ ${settings.players} 人・${settings.cards} 張・${settings.seconds} 秒 ▾`;
+}
+function openPicker(open) {
+  if (open) { syncChips(); renderPlayerInputs(); }
+  $('#pickerClose').hidden = !state;
+  $('#pickerModal').classList.toggle('show', open);
+}
+$('#pickerOpen').addEventListener('click', () => openPicker(true));
+$('#pickerClose').addEventListener('click', () => { if (state) openPicker(false); });
+$('#pickerModal').addEventListener('click', e => { if (e.target === $('#pickerModal') && state) openPicker(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state) openPicker(false); });
+
+function setMessage(text, kind = '') {
+  const m = $('#message');
+  m.textContent = text;
+  m.className = 'message ' + kind;
+}
+
+function buildPlayers(numPlayers) {
+  const list = [];
+  for (let i = 0; i < numPlayers; i++) {
+    const name = numPlayers === 1
+      ? playerName()
+      : (customNames[i].trim() || `玩家 ${i + 1}`);
+    list.push({ name, color: PLAYER_COLORS[i], score: 0, correct: 0, wrong: 0, streak: 0, bestStreak: 0 });
+  }
+  return list;
+}
+
+function startGame() {
+  clearTimers();
+  const count = Number(settings.cards);
+  const numPlayers = Number(settings.players);
+  const memSec = Number(settings.seconds);
+  const cards = shuffle([...ITEMS]).slice(0, count).map((item, idx) => ({
+    id: idx, icon: item.icon, name: item.name, solvedBy: null, el: null,
+  }));
+
+  state = {
+    phase: 'memorize',
+    cards,
+    players: buildPlayers(numPlayers),
+    turn: 0,
+    queue: shuffle(cards.map(c => c.id)),
+    qIndex: 0,
+    lock: true,
+    memSec,
+    memLeft: memSec,
+    memEnd: Date.now() + memSec * 1000,
+    quizStart: null,
+    elapsed: 0,
+    memTimer: null,
+    timers: [],
+  };
+
+  updatePickerTrigger();
+  openPicker(false);
+  renderBoard(true);
+  renderScoreboard();
+  renderPrompt();
+  setMessage(`仔細看！記住每張牌的位置（共 ${memSec} 秒）`);
+
+  state.memTimer = setInterval(() => {
+    if (!state || state.phase !== 'memorize') return;
+    const msLeft = Math.max(0, state.memEnd - Date.now());
+    state.memLeft = Math.ceil(msLeft / 1000);
+    renderPrompt();
+    if (msLeft <= 0) startQuiz();
+  }, 200);
+}
+
+function renderBoard(faceUp) {
+  const board = $('#board');
+  layoutBoard();
+  board.innerHTML = '';
+  state.cards.forEach((card, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'mcard' + (faceUp ? ' flipped' : '');
+    btn.setAttribute('aria-label', faceUp ? card.name : '蓋著的牌');
+
+    const inner = document.createElement('div');
+    inner.className = 'inner';
+    const back = document.createElement('div');
+    back.className = 'face back';
+    const front = document.createElement('div');
+    front.className = 'face front quiz-front';
+    const icon = document.createElement('span');
+    icon.className = 'quiz-icon';
+    icon.textContent = card.icon;
+    const label = document.createElement('span');
+    label.className = 'quiz-label';
+    label.textContent = card.name;
+    front.append(icon, label);
+    inner.append(back, front);
+    btn.appendChild(inner);
+    btn.addEventListener('click', () => flip(idx));
+
+    card.el = btn;
+    card.frontEl = front;
+    board.appendChild(btn);
+  });
+}
+
+function renderScoreboard() {
+  const wrap = $('#scoreboard');
+  if (!state) { wrap.innerHTML = ''; return; }
+  const multi = state.players.length > 1;
+  wrap.innerHTML = '';
+  state.players.forEach((p, i) => {
+    const card = document.createElement('div');
+    const isTurn = state.phase === 'quiz' && i === state.turn;
+    card.className = 'pcard' + (isTurn ? ' active' : '');
+    card.style.setProperty('--pcolor', p.color);
+
+    const streakHint = p.streak > 0
+      ? `・🔥 ${p.streak} 連擊` + (multi ? ` (${p.streak}/${MAX_TURN_STREAK})` : '')
+      : '';
+    card.innerHTML =
+      `<div class="pcard-left">` +
+      `<div class="pcard-head"><span class="pdot" style="background:${p.color}"></span><span>${escapeHtml(p.name)}</span></div>` +
+      `<div class="pcard-meta">答對 ${p.correct} 題${streakHint}</div>` +
+      `</div>` +
+      `<div class="pcard-score">${p.score} 分</div>`;
+    wrap.appendChild(card);
+  });
+}
+
+function renderPrompt() {
+  const box = $('#prompt');
+  if (!state || state.phase === 'done') { box.hidden = true; return; }
+  box.hidden = false;
+
+  if (state.phase === 'memorize') {
+    const pct = Math.max(0, Math.min(100, ((state.memEnd - Date.now()) / (state.memSec * 1000)) * 100));
+    const secEl = document.getElementById('memSecText');
+    const fillEl = document.getElementById('memFill');
+    if (secEl && fillEl) {
+      secEl.textContent = `${state.memLeft} 秒`;
+      fillEl.style.width = `${pct}%`;
+      return;
+    }
+    box.innerHTML =
+      `<div class="prompt-sub">👀 記憶時間倒數</div>` +
+      `<div class="prompt-target"><span class="q-icon">⏱️</span><span class="q-name" id="memSecText">${state.memLeft} 秒</span></div>` +
+      `<div class="mem-bar"><div class="mem-fill" id="memFill" style="width:${pct}%"></div></div>` +
+      `<button class="btn" id="readyNow">我記好了，開始猜題！</button>`;
+    document.getElementById('readyNow').addEventListener('click', startQuiz);
+    return;
+  }
+
+  const target = state.cards[state.queue[state.qIndex]];
+  const p = state.players[state.turn];
+  const multi = state.players.length > 1;
+  const turnText = multi ? `輪到 <b style="color:${p.color}">${escapeHtml(p.name)}</b>・` : '';
+  const streakText = p.streak > 0 ? `（本輪已連答 ${p.streak}${multi ? '/' + MAX_TURN_STREAK : ''}）` : '';
+  box.innerHTML =
+    `<div class="prompt-sub">${turnText}第 ${state.qIndex + 1} / ${state.queue.length} 題 ${streakText}</div>` +
+    `<div class="prompt-target"><span>請找出：</span><span class="q-icon">${target.icon}</span><span class="q-name">${target.name}</span></div>`;
+}
+
+function startQuiz() {
+  if (!state || state.phase !== 'memorize') return;
+  clearInterval(state.memTimer);
+  state.memTimer = null;
+  state.phase = 'quiz';
+  state.lock = false;
+  state.quizStart = Date.now();
+
+  state.cards.forEach(c => {
+    c.el.classList.remove('flipped');
+    c.el.setAttribute('aria-label', '蓋著的牌');
+  });
+  renderScoreboard();
+  renderPrompt();
+  const first = state.players[0];
+  setMessage(state.players.length > 1 ? `由 ${first.name} 先開始，找出題目指定的那張牌！` : '蓋牌完成！找出題目指定的那張牌！');
+}
+
+function flip(idx) {
+  if (!state || state.phase !== 'quiz' || state.lock) return;
+  const card = state.cards[idx];
+  if (card.solvedBy !== null) return;
+
+  card.el.classList.add('flipped');
+  card.el.setAttribute('aria-label', card.name);
+  state.lock = true;
+
+  const targetId = state.queue[state.qIndex];
+  const p = state.players[state.turn];
+  const multi = state.players.length > 1;
+
+  if (card.id === targetId) {
+    p.streak++;
+    p.bestStreak = Math.max(p.bestStreak, p.streak);
+    const pts = comboPoints(p.streak);
+    p.score += pts;
+    p.correct++;
+    card.solvedBy = state.turn;
+    card.el.classList.add('solved');
+    card.el.style.setProperty('--owner', p.color);
+    card.el.setAttribute('aria-label', `${card.name}（${p.name} 答對）`);
+    const dot = document.createElement('span');
+    dot.className = 'owner-dot';
+    card.frontEl.appendChild(dot);
+
+    state.qIndex++;
+    if (state.qIndex >= state.queue.length) {
+      setMessage(`🎉 ${p.name} 答對「${card.icon} ${card.name}」+${pts} 分！全部題目完成！`, 'good');
+      renderScoreboard();
+      addTimer(finish, 700);
+      return;
+    }
+
+    if (multi && p.streak >= MAX_TURN_STREAK) {
+      const nextTurn = (state.turn + 1) % state.players.length;
+      setMessage(`🔥 3 連擊滿貫！${p.name} +${pts} 分！已達連答上限，換 ${state.players[nextTurn].name}`, 'good');
+      p.streak = 0;
+      state.turn = nextTurn;
+      renderScoreboard();
+      addTimer(() => {
+        if (!state || state.phase !== 'quiz') return;
+        state.lock = false;
+        renderScoreboard();
+        renderPrompt();
+      }, 850);
+      return;
+    }
+
+    setMessage(
+      multi
+        ? (p.streak >= 2 ? `🔥 ${p.streak} 連擊！${p.name} +${pts} 分，繼續答題（連答 ${p.streak}/${MAX_TURN_STREAK}）` : `🎉 答對了！${p.name} +${pts} 分，可繼續答題（連答 1/${MAX_TURN_STREAK}）`)
+        : (p.streak >= 2 ? `🔥 ${p.streak} 連擊！+${pts} 分！` : `🎉 答對了！+${pts} 分！`),
+      'good'
+    );
+    renderScoreboard();
+    addTimer(() => {
+      if (!state || state.phase !== 'quiz') return;
+      state.lock = false;
+      renderPrompt();
+    }, 650);
+    return;
+  }
+
+  p.wrong++;
+  p.streak = 0;
+  const nextTurn = multi ? (state.turn + 1) % state.players.length : state.turn;
+  setMessage(
+    multi
+      ? `翻到「${card.icon} ${card.name}」，不對喔～蓋回去，題目繼續，換 ${state.players[nextTurn].name}！`
+      : `翻到「${card.icon} ${card.name}」，不對喔～蓋回去，繼續猜同一題！`,
+    'bad'
+  );
+  renderScoreboard();
+
+  addTimer(() => {
+    if (!state || state.phase !== 'quiz') return;
+    card.el.classList.add('shake');
+  }, 250);
+  addTimer(() => {
+    if (!state || state.phase !== 'quiz') return;
+    card.el.classList.remove('flipped', 'shake');
+    card.el.setAttribute('aria-label', '蓋著的牌');
+    state.turn = nextTurn;
+    state.lock = false;
+    renderScoreboard();
+    renderPrompt();
+  }, 950);
+}
+
+function finish() {
+  clearTimers();
+  state.phase = 'done';
+  state.elapsed = (Date.now() - state.quizStart) / 1000;
+  renderPrompt();
+  renderScoreboard();
+
+  let title = '';
+  let text = '';
+  let boardHtml = '';
+
+  if (state.players.length > 1) {
+    const sorted = [...state.players].sort((a, b) => b.score - a.score || b.bestStreak - a.bestStreak || b.correct - a.correct);
+    const topScore = sorted[0].score;
+    const winners = sorted.filter(p => p.score === topScore);
+    title = winners.length > 1
+      ? `🤝 平手！${winners.map(w => w.name).join('、')} 並列冠軍！`
+      : `🏆 ${winners[0].name} 獲勝！`;
+    text = `共完成 ${state.cards.length} 題，作答時間 ${fmtTime(state.elapsed)}。`;
+    const medals = ['🥇', '🥈', '🥉'];
+    const rows = sorted.map((p, i) =>
+      `<tr${p.score === topScore ? ' class="me"' : ''}>` +
+      `<td>${medals[i] || i + 1}</td>` +
+      `<td><span class="pdot" style="background:${p.color};vertical-align:middle;margin-right:6px"></span>${escapeHtml(p.name)}</td>` +
+      `<td>${p.score} 分</td><td>${p.correct} 題</td><td>${p.bestStreak}</td></tr>`
+    ).join('');
+    boardHtml = `<table class="rank"><thead><tr><th>名次</th><th>玩家</th><th>分數</th><th>答對</th><th>最高連擊</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } else {
+    const p = state.players[0];
+    const key = String(state.cards.length);
+    const res = Store.addScore(GAME, key, { name: p.name, score: p.score, time: state.elapsed }, rankCompare);
+    title = '🎉 挑戰完成！';
+    text = `${p.name} 獲得 ${p.score} 分（最高連擊 ${p.bestStreak}，失誤 ${p.wrong} 次，作答 ${fmtTime(state.elapsed)}）。` +
+      (res.rank ? ` 排行榜第 ${res.rank} 名！` : '');
+    boardHtml = `<h3>${state.cards.length} 張牌排行榜</h3>` + boardTable(Store.board(GAME, key), res.date, [
+      { label: '分數', get: e => `${e.score} 分` },
+      { label: '作答時間', get: e => fmtTime(e.time) },
+    ]);
+  }
+
+  $('#resultTitle').textContent = title;
+  $('#resultText').textContent = text;
+  $('#resultBoard').innerHTML = boardHtml;
+  const box = $('#resultActions');
+  box.innerHTML = '';
+  [['再玩一次', startGame], ['更換設定', () => openPicker(true), 'secondary'], ['關閉', () => {}, 'secondary']].forEach(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.className = 'btn ' + (cls || '');
+    b.textContent = label;
+    b.addEventListener('click', () => { $('#result').classList.remove('show'); fn(); });
+    box.appendChild(b);
+  });
+  $('#result').classList.add('show');
+}
+
+$('#start').addEventListener('click', startGame);
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(layoutBoard).observe($('.stage'));
+window.addEventListener('resize', layoutBoard);
+bindPlayerInput();
+updatePickerTrigger();
+openPicker(true);
+setMessage('設定人數與牌數後，按下「開始遊戲」即可開始 60 秒記憶！');
+</script>
+</body>
+</html>
